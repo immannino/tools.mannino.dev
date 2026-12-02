@@ -4,7 +4,8 @@
     "tagline": "Small tools, scripts and the bigger things they sit next to",
     "description": "Tony Mannino's collection of small single-file HTML tools, runnable uv/deno scripts, and links to larger projects.",
     "css": "https://yearn.ope.cool/yearn.css",
-    "css_theme": "",
+    "css_theme": "https://yearn.ope.cool/themes/holly.css",
+    "mode": "dark",
     "github": "https://github.com/immannino/tools.mannino.dev"
   },
   "tools": [
