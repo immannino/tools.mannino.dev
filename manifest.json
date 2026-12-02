@@ -1,0 +1,58 @@
+{
+  "tools": [
+    {
+      "slug": "winter-grain",
+      "title": "Winter Grain Generator",
+      "description": "Grainy-gradient Christmas art in the browser. Pick a palette and composition, tweak warp, softness, grain and glow, set the text, and export up to 4K wallpapers and posters. Single-file WebGL + canvas.",
+      "tags": [
+        "art",
+        "webgl",
+        "christmas"
+      ],
+      "added": "2026-12-01",
+      "docs": "projects/winter-grain/CLAUDE.md",
+      "url": "https://tools.mannino.dev/winter-grain.html"
+    }
+  ],
+  "python": [
+    {
+      "file": "hello.py",
+      "description": "Smoke test: confirms `uv run https://tools.mannino.dev/python/...` works.",
+      "command": "uv run https://tools.mannino.dev/python/hello.py"
+    },
+    {
+      "file": "winter-grain-wallpapers.py",
+      "description": "Render Winter Grain wallpapers (Beacon, Eclipse, Signal Tree) as JPEGs.",
+      "command": "uv run https://tools.mannino.dev/python/winter-grain-wallpapers.py"
+    }
+  ],
+  "js": [
+    {
+      "file": "hello.ts",
+      "description": "Smoke test: confirms `deno run https://tools.mannino.dev/js/...` works.",
+      "command": "deno run https://tools.mannino.dev/js/hello.ts"
+    }
+  ],
+  "apps": [
+    {
+      "name": "lobby",
+      "url": "https://lobby.ope.cool",
+      "description": "A Go package for Jackbox-style multiplayer rooms: short join codes, phones as controllers, a shared big screen, and reconnects that keep your seat."
+    },
+    {
+      "name": "barn",
+      "url": "https://barn.ope.cool/",
+      "description": "A tiny macOS menu-bar app that watches every AI coding agent on your Mac and jumps you to the exact terminal tab when one needs you."
+    },
+    {
+      "name": "Football Grid",
+      "url": "https://football.ope.cool/",
+      "description": "A football grid game."
+    },
+    {
+      "name": "yearn.css",
+      "url": "https://yearn.ope.cool",
+      "description": "The classless CSS library this site is styled with: gradients, grain, serif headlines and swappable themes."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "site": {
+    "title": "tools.mannino.dev",
+    "tagline": "Small tools, scripts and the bigger things they sit next to",
+    "description": "Tony Mannino's collection of small single-file HTML tools, runnable uv/deno scripts, and links to larger projects.",
+    "css": "https://yearn.ope.cool/yearn.css",
+    "css_theme": "",
+    "github": "https://github.com/immannino/tools.mannino.dev"
+  },
+  "tools": [
+    {
+      "slug": "winter-grain",
+      "title": "Winter Grain Generator",
+      "description": "Grainy-gradient Christmas art in the browser. Pick a palette and composition, tweak warp, softness, grain and glow, set the text, and export up to 4K wallpapers and posters. Single-file WebGL + canvas.",
+      "tags": ["art", "webgl", "christmas"],
+      "added": "2026-12-01",
+      "docs": "projects/winter-grain/CLAUDE.md"
+    }
+  ],
+  "apps": [
+    {
+      "name": "lobby",
+      "url": "https://lobby.ope.cool",
+      "description": "A Go package for Jackbox-style multiplayer rooms: short join codes, phones as controllers, a shared big screen, and reconnects that keep your seat."
+    },
+    {
+      "name": "barn",
+      "url": "https://barn.ope.cool/",
+      "description": "A tiny macOS menu-bar app that watches every AI coding agent on your Mac and jumps you to the exact terminal tab when one needs you."
+    },
+    {
+      "name": "Football Grid",
+      "url": "https://football.ope.cool/",
+      "description": "A football grid game."
+    },
+    {
+      "name": "yearn.css",
+      "url": "https://yearn.ope.cool",
+      "description": "The classless CSS library this site is styled with: gradients, grain, serif headlines and swappable themes."
+    }
+  ]
+}
