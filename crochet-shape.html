@@ -1,0 +1,4252 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crochet Shape Visualizer — tools.mannino.dev</title>
+  <meta name="description" content="Convert written crochet patterns into interactive 3D yarn renders, cross-sections, and stitch charts. Explore circles, spheres, bowls, ovals, flat-bottom bags, cones, and ruffles with real-world yarn sizing.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧶</text></svg>">
+  <link rel="stylesheet" href="https://yearn.ope.cool/yearn.css">
+  <link rel="stylesheet" href="https://yearn.ope.cool/themes/arc.css">
+  <link rel="stylesheet" href="site.css">
+  <style>
+    /* Studio layer built directly on yearn.css + arc.css tokens.
+       Widens --y-width cleanly so yearn's body, full-bleed inset header, and footer align naturally. */
+    :root {
+      --y-width: 82rem;
+      --y-wide: 82rem;
+
+      --s-bg: var(--y-bg);
+      --s-surface: var(--y-surface);
+      --s-surface-2: var(--y-fill-subtle);
+      --s-fill: var(--y-fill);
+      --s-fill-hover: var(--y-fill-hover);
+      --s-ink: var(--y-text);
+      --s-muted: var(--y-text-2);
+      --s-subtle: var(--y-text-3);
+      --s-border: var(--y-stroke-strong);
+      --s-border-soft: var(--y-stroke);
+      --s-accent: var(--y-accent);
+      --s-on-accent: var(--y-on-accent);
+      --s-accent-soft: var(--y-accent-soft);
+      --s-mono: var(--y-font-mono);
+      --s-serif: var(--y-font-serif);
+      --s-sans: var(--y-font-sans);
+      --s-green: #4fb884;
+      --s-red: #df6b66;
+      --s-blue: #5c9de0;
+      --s-purple: #a77be0;
+      --s-amber: #d99b44;
+    }
+
+    /* Compact yearn hero so the 3D studio sits cleanly above the fold */
+    body > header {
+      margin-bottom: clamp(1.25rem, 2.5vw, 1.85rem);
+      padding: 0.9rem var(--y-gutter) clamp(1.6rem, 3.6vw, 2.5rem);
+    }
+    body > header > nav + * {
+      margin-top: clamp(1.4rem, 2.8vw, 2.1rem);
+    }
+    body > header hgroup {
+      margin-inline: auto;
+      margin-bottom: 0;
+    }
+    body > header hgroup > p:first-child:not(:only-child) {
+      margin-bottom: 0.65rem;
+    }
+    body > header hgroup h1 {
+      font-size: clamp(2rem, 3.4vw + 0.6rem, 3.25rem);
+      max-width: 24ch;
+    }
+    body > header hgroup > h1 + p {
+      margin-top: 0.7rem;
+      max-width: 44rem;
+      font-size: clamp(0.95rem, 0.35vw + 0.85rem, 1.08rem);
+    }
+
+    body > footer {
+      margin-top: clamp(2rem, 4vw, 3rem);
+      padding: clamp(1.5rem, 3vw, 2.25rem) var(--y-gutter) clamp(1.25rem, 2vw, 1.75rem);
+    }
+    body > footer > p:last-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    /* Frosted nav bar action buttons matching yearn's native nav links */
+    #studio-nav .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.2rem;
+      flex-wrap: nowrap;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    #studio-nav button.nav-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.44rem 0.78rem;
+      border: 0;
+      border-radius: var(--y-radius-pill);
+      background: transparent;
+      color: var(--y-text-2);
+      font-family: var(--y-font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      line-height: 1.25;
+      box-shadow: none;
+      cursor: pointer;
+      transition: background-color 0.2s var(--y-ease), color 0.2s var(--y-ease);
+    }
+    #studio-nav button.nav-pill:hover {
+      background: var(--y-fill);
+      color: var(--y-text);
+      box-shadow: none;
+    }
+    #studio-nav button.nav-pill:active {
+      transform: scale(0.97);
+    }
+
+    /* Main 2-column studio grid */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.48fr) minmax(360px, 1fr);
+      gap: 1.2rem;
+      align-items: start;
+      margin: 0;
+      padding: 0;
+    }
+    @media (max-width: 1020px) {
+      .studio-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+      position: sticky;
+      top: 1rem;
+      min-width: 0;
+    }
+    @media (max-width: 1020px) {
+      .stage-col { position: static; }
+    }
+
+    /* Studio cards: use yearn's surface, radius, border, and shadow without hover-lift */
+    #studio-root article.studio-card {
+      margin: 0;
+      padding: 0;
+      border-radius: var(--y-radius-l);
+      overflow: hidden;
+      border: 1px solid var(--s-border);
+      background: var(--s-surface);
+      box-shadow: var(--y-shadow);
+      transform: none;
+      transition: none;
+      min-width: 0;
+    }
+    #studio-root article.studio-card:hover {
+      transform: none;
+      box-shadow: var(--y-shadow);
+    }
+
+    /* Reset yearn's classless button & ~ button specificity inside #studio-root */
+    #studio-root button {
+      font-family: var(--s-sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      line-height: 1.25;
+      padding: 0.36rem 0.68rem;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--s-ink);
+      box-shadow: none;
+      white-space: nowrap;
+      margin: 0;
+    }
+    #studio-root button:hover {
+      background: var(--s-fill);
+      color: var(--s-ink);
+      box-shadow: none;
+    }
+    #studio-root button:active {
+      transform: scale(0.98);
+    }
+
+    /* Segmented controls */
+    .seg {
+      display: inline-flex;
+      background: var(--s-fill);
+      border: 1px solid var(--s-border-soft);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    #studio-root .seg button {
+      background: transparent;
+      color: var(--s-muted);
+      border: 0;
+      border-radius: 7px;
+      padding: 0.3rem 0.56rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      box-shadow: none;
+    }
+    #studio-root .seg button:hover {
+      color: var(--s-ink);
+      background: color-mix(in srgb, var(--s-surface) 50%, transparent);
+    }
+    #studio-root .seg button.active {
+      background: var(--s-surface);
+      color: var(--s-accent);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+    }
+
+    /* Toggle & action chips */
+    #studio-root button.btn-chip {
+      background: transparent;
+      color: var(--s-ink);
+      border: 1px solid var(--s-border);
+      border-radius: 9px;
+      padding: 0.31rem 0.58rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+    }
+    #studio-root button.btn-chip:hover {
+      border-color: var(--s-accent);
+      background: var(--s-fill);
+      color: var(--s-ink);
+    }
+    #studio-root button.btn-chip.active {
+      border-color: var(--s-accent);
+      color: var(--s-accent);
+      background: var(--s-accent-soft);
+    }
+
+    /* Primary action CTA button in builder */
+    #studio-root button.btn-cta {
+      width: 100%;
+      padding: 0.68rem 1.1rem;
+      border-radius: var(--y-button-radius);
+      background: var(--y-ink);
+      color: var(--y-on-ink);
+      border: 0;
+      font-family: var(--y-button-font);
+      font-size: 0.85rem;
+      font-weight: var(--y-button-weight);
+      letter-spacing: var(--y-button-tracking);
+      text-transform: var(--y-button-case);
+    }
+    #studio-root button.btn-cta:hover {
+      background: var(--s-accent);
+      color: var(--s-on-accent);
+    }
+
+    /* Stage toolbar & viewport */
+    .stage-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.55rem;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid var(--s-border-soft);
+      background: var(--s-surface-2);
+    }
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+      flex-wrap: wrap;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 11;
+      min-height: 390px;
+      max-height: 66vh;
+      background: radial-gradient(circle at 50% 42%,
+        color-mix(in srgb, var(--s-surface) 92%, var(--s-accent) 4%) 0%,
+        var(--s-bg) 82%);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+    }
+
+    #gl-canvas, #overlay-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #overlay-canvas { cursor: grab; }
+    #overlay-canvas:active { cursor: grabbing; }
+
+    .stage-overlay-tl {
+      position: absolute;
+      top: 0.7rem;
+      left: 0.8rem;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .shape-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: var(--y-glass);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--s-border);
+      border-radius: var(--y-radius-pill);
+      padding: 0.28rem 0.75rem;
+      font-size: 0.74rem;
+      font-family: var(--s-mono);
+      color: var(--s-ink);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .stage-overlay-bl {
+      position: absolute;
+      bottom: 0.65rem;
+      left: 0.8rem;
+      font-size: 0.72rem;
+      color: var(--s-muted);
+      background: var(--y-glass);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--s-border-soft);
+      padding: 0.22rem 0.6rem;
+      border-radius: 8px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    @media (max-width: 640px) {
+      .stage-overlay-bl { display: none; }
+    }
+
+    .stage-overlay-br {
+      position: absolute;
+      bottom: 0.65rem;
+      right: 0.8rem;
+      display: flex;
+      gap: 0.28rem;
+      z-index: 2;
+    }
+    #studio-root button.cam-btn {
+      background: var(--y-glass);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      color: var(--s-muted);
+      border: 1px solid var(--s-border);
+      border-radius: 7px;
+      padding: 0.24rem 0.52rem;
+      font-size: 0.7rem;
+      font-family: var(--s-mono);
+    }
+    #studio-root button.cam-btn:hover {
+      color: var(--s-accent);
+      border-color: var(--s-accent);
+      background: var(--s-surface);
+    }
+
+    .color-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      padding: 0.6rem 0.85rem;
+      border-top: 1px solid var(--s-border-soft);
+      background: var(--s-surface-2);
+      font-size: 0.76rem;
+    }
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      gap: 0.42rem;
+    }
+    #studio-root button.swatch {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+    }
+    #studio-root button.swatch:hover {
+      transform: scale(1.12);
+    }
+    #studio-root button.swatch.active {
+      border-color: var(--s-ink);
+      transform: scale(1.16);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      color: var(--s-muted);
+      font-size: 0.72rem;
+      font-family: var(--s-mono);
+      flex-wrap: wrap;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+
+    /* Stats strip using yearn surface + shadow */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.65rem;
+    }
+    @media (max-width: 680px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .stat-box {
+      background: var(--s-surface);
+      border: 1px solid var(--s-border-soft);
+      border-radius: var(--y-radius);
+      box-shadow: var(--y-shadow);
+      padding: 0.72rem 0.85rem;
+      min-width: 0;
+    }
+    .stat-label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--s-subtle);
+      font-family: var(--s-mono);
+    }
+    .stat-val {
+      font-family: var(--s-serif);
+      font-size: 1.12rem;
+      font-weight: 500;
+      margin-top: 0.2rem;
+      color: var(--s-ink);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+    .stat-sub {
+      font-size: 0.74rem;
+      color: var(--s-muted);
+      margin-top: 0.18rem;
+    }
+
+    /* Collapsible Cheat Sheet — inherits yearn's native <details> / <summary> styling */
+    details.cheat-card {
+      margin: 0;
+    }
+    details.cheat-card > summary {
+      font-family: var(--s-serif);
+      font-size: 1.05rem;
+      font-weight: 500;
+    }
+    .cheat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.8rem 1.15rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--s-border-soft);
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: var(--s-muted);
+    }
+    @media (max-width: 640px) { .cheat-grid { grid-template-columns: 1fr; } }
+    .cheat-item strong {
+      color: var(--s-accent);
+      display: block;
+      margin-bottom: 0.18rem;
+      font-size: 0.84rem;
+    }
+
+    /* Right Control Panel */
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--s-border-soft);
+      background: var(--s-surface-2);
+    }
+    #studio-root button.panel-tab {
+      background: transparent;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 0.78rem 0.5rem;
+      color: var(--s-muted);
+      font-family: var(--s-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    #studio-root button.panel-tab:hover {
+      color: var(--s-ink);
+      background: var(--s-fill-subtle);
+    }
+    #studio-root button.panel-tab.active {
+      color: var(--s-accent);
+      border-bottom-color: var(--s-accent);
+      background: var(--s-accent-soft);
+    }
+
+    .panel-body {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.92rem;
+    }
+    .tab-pane { display: none; flex-direction: column; gap: 0.92rem; }
+    .tab-pane.active { display: flex; }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
+    }
+    .section-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--s-subtle);
+      font-family: var(--s-mono);
+      margin: 0;
+      font-weight: 500;
+    }
+
+    /* Categorized Preset Browser */
+    .cat-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 3px;
+      background: var(--s-fill);
+      border: 1px solid var(--s-border-soft);
+      border-radius: 10px;
+      padding: 3px;
+      margin-bottom: 0.55rem;
+    }
+    #studio-root button.cat-btn {
+      background: transparent;
+      border: 0;
+      border-radius: 7px;
+      padding: 0.34rem 0.22rem;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: var(--s-muted);
+      white-space: normal;
+      line-height: 1.15;
+    }
+    #studio-root button.cat-btn:hover {
+      color: var(--s-ink);
+      background: color-mix(in srgb, var(--s-surface) 50%, transparent);
+    }
+    #studio-root button.cat-btn.active {
+      background: var(--s-surface);
+      color: var(--s-accent);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+    #studio-root button.preset-btn {
+      text-align: left;
+      align-items: flex-start;
+      justify-content: flex-start;
+      background: var(--s-surface-2);
+      color: var(--s-ink);
+      border: 1px solid var(--s-border-soft);
+      border-radius: 10px;
+      padding: 0.5rem 0.66rem;
+      white-space: normal;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    #studio-root button.preset-btn:hover {
+      border-color: var(--s-accent);
+      background: var(--s-fill);
+    }
+    #studio-root button.preset-btn.active {
+      background: var(--s-accent-soft);
+      border-color: var(--s-accent);
+    }
+    .preset-btn .p-name { font-size: 0.79rem; font-weight: 600; line-height: 1.25; }
+    .preset-btn.active .p-name { color: var(--s-accent); }
+    .preset-btn .p-meta { font-size: 0.67rem; color: var(--s-subtle); font-family: var(--s-mono); }
+
+    .math-note {
+      margin: 0;
+      background: var(--s-accent-soft);
+      border: 1px solid color-mix(in srgb, var(--s-accent) 24%, transparent);
+      border-left: 3px solid var(--s-accent);
+      border-radius: 10px;
+      padding: 0.65rem 0.8rem;
+      font-size: 0.8rem;
+      color: var(--s-ink);
+      line-height: 1.5;
+    }
+    .math-note strong { color: var(--s-accent); }
+    .math-note code { font-size: 0.74rem; }
+
+    #studio-root textarea#pattern-input {
+      width: 100%;
+      min-height: 158px;
+      resize: vertical;
+      background: var(--s-surface-2);
+      color: var(--s-ink);
+      border: 1px solid var(--s-border);
+      border-radius: 11px;
+      padding: 0.65rem 0.8rem;
+      font-family: var(--s-mono);
+      font-size: 0.78rem;
+      line-height: 1.55;
+      margin: 0;
+      box-shadow: none;
+    }
+    #studio-root textarea#pattern-input:focus {
+      border-color: var(--s-accent);
+      box-shadow: 0 0 0 3px var(--s-accent-soft);
+    }
+
+    .syntax-help {
+      background: var(--s-surface-2);
+      border: 1px solid var(--s-border-soft);
+      border-radius: 10px;
+      padding: 0.68rem 0.82rem;
+      font-size: 0.76rem;
+      color: var(--s-muted);
+      line-height: 1.6;
+      margin-top: 0.5rem;
+    }
+
+    .warnings-box {
+      background: color-mix(in srgb, var(--s-red) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--s-red) 45%, transparent);
+      border-radius: 10px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.76rem;
+      color: var(--s-ink);
+      margin-top: 0.5rem;
+    }
+
+    /* Form layout — leverages yearn's native selects, inputs, ranges, and switches */
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.7rem;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    #studio-root .field label {
+      font-size: 0.78rem;
+      color: var(--s-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0;
+      font-weight: 500;
+    }
+    #studio-root .field label strong {
+      color: var(--s-ink);
+      font-family: var(--s-mono);
+      font-size: 0.74rem;
+    }
+    #studio-root select,
+    #studio-root input[type="number"] {
+      margin: 0;
+      padding: 0.48rem 0.72rem;
+      font-size: 0.84rem;
+      border-radius: 10px;
+    }
+    #studio-root select:not([multiple], [size]) {
+      padding-inline-end: 2.25rem;
+      background-position: right 0.85rem center;
+    }
+    #studio-root input[type="range"] {
+      margin: 0.1rem 0 0.2rem;
+      height: 1.3rem;
+    }
+
+    #studio-root label.check-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.82rem;
+      color: var(--s-ink);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* Round Breakdown Table */
+    .rounds-wrap {
+      max-height: 225px;
+      overflow-y: auto;
+      border: 1px solid var(--s-border-soft);
+      border-radius: 11px;
+      background: var(--s-surface-2);
+    }
+    #studio-root table.rounds-table {
+      display: table;
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      background: transparent;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #studio-root table.rounds-table th {
+      position: sticky;
+      top: 0;
+      background: var(--s-surface);
+      color: var(--s-subtle);
+      font-family: var(--s-mono);
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-align: left;
+      padding: 0.44rem 0.6rem;
+      border-bottom: 1px solid var(--s-border-soft);
+      z-index: 1;
+    }
+    #studio-root table.rounds-table td {
+      padding: 0.36rem 0.6rem;
+      border-bottom: 1px solid var(--s-border-soft);
+      vertical-align: middle;
+    }
+    #studio-root table.rounds-table tr:last-child td { border-bottom: 0; }
+    #studio-root table.rounds-table tbody tr { cursor: pointer; }
+    #studio-root table.rounds-table tbody tr:hover { background: var(--s-accent-soft); }
+
+    .pill {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: var(--y-radius-pill);
+      font-size: 0.65rem;
+      font-weight: 600;
+      font-family: var(--s-mono);
+    }
+    .pill-flat   { background: color-mix(in srgb, var(--s-green) 20%, transparent);  color: var(--s-green); }
+    .pill-cup    { background: color-mix(in srgb, var(--s-blue) 20%, transparent);   color: var(--s-blue); }
+    .pill-wall   { background: color-mix(in srgb, var(--s-purple) 20%, transparent); color: var(--s-purple); }
+    .pill-close  { background: color-mix(in srgb, var(--s-red) 20%, transparent);    color: var(--s-red); }
+    .pill-ruffle { background: color-mix(in srgb, var(--s-amber) 22%, transparent);  color: var(--s-amber); }
+
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px);
+      background: var(--y-fg);
+      color: var(--y-bg);
+      padding: 0.55rem 1.15rem;
+      border-radius: var(--y-radius-pill);
+      font-size: 0.82rem;
+      font-family: var(--s-mono);
+      box-shadow: var(--y-shadow-lift);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <nav id="studio-nav">
+      <a href="/"><strong>tools</strong></a>
+      <ul class="nav-actions">
+        <li><button type="button" class="nav-pill" id="btn-term-toggle" title="Toggle US / UK crochet terms">US Terms</button></li>
+        <li><button type="button" class="nav-pill" id="btn-unit-toggle" title="Toggle metric / imperial units">cm / mm</button></li>
+        <li><button type="button" class="nav-pill" id="btn-theme-toggle" title="Toggle light / dark theme">Dark</button></li>
+        <li><button type="button" class="nav-pill" id="btn-share" title="Copy shareable link">Share</button></li>
+        <li><button type="button" class="nav-pill" id="btn-png" title="Download PNG snapshot">Export PNG</button></li>
+      </ul>
+    </nav>
+    <hgroup>
+      <p>tools.mannino.dev · crochet math</p>
+      <h1>Crochet Shape Visualizer</h1>
+      <p>Paste written crochet notation or explore templates for circles, spheres, bowls, ovals, and tapered flat-bottom bags with live 3D yarn geometry and real-world gauge.</p>
+    </hgroup>
+  </header>
+
+  <main id="studio-root">
+    <div class="studio-grid">
+      <!-- Left Column: Interactive WebGL 3D Viewport, 2D Diagrams & Live Metrics -->
+      <div class="stage-col">
+        <article class="studio-card">
+          <div class="stage-toolbar">
+            <div class="seg" role="group" aria-label="View mode">
+              <button type="button" class="active" data-view="3d">3D Yarn</button>
+              <button type="button" data-view="section">Cross-Section</button>
+              <button type="button" data-view="chart">Stitch Chart</button>
+            </div>
+            <div class="toolbar-group">
+              <div class="seg" role="group" aria-label="Color mode">
+                <button type="button" class="active" data-color="yarn">Yarn</button>
+                <button type="button" data-color="stitch">Inc / Dec</button>
+                <button type="button" data-color="rounds">Rounds</button>
+                <button type="button" data-color="tension">Curvature</button>
+              </div>
+              <button type="button" class="btn-chip" id="btn-cutaway" title="Slice front half open to inspect wall thickness">Cutaway</button>
+              <button type="button" class="btn-chip active" id="btn-stitches" title="Sculpted 3D crochet yarn stitch relief">Relief</button>
+              <button type="button" class="btn-chip" id="btn-spin" title="Auto-rotate 3D model">Spin</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="gl-canvas" aria-label="3D crochet yarn rendering"></canvas>
+            <canvas id="overlay-canvas" aria-label="Crochet measurement overlay and 2D diagrams"></canvas>
+            <div class="stage-overlay-tl">
+              <div class="shape-badge" id="shape-summary-badge">
+                <span class="dot" id="summary-dot" style="background:var(--s-green)"></span>
+                <span id="summary-text">Flat Circle · MR 6 · 7 rnds</span>
+              </div>
+            </div>
+            <div class="stage-overlay-bl" id="stage-hint">Drag to orbit · Scroll to zoom · Hover a round to highlight</div>
+            <div class="stage-overlay-br" id="cam-presets">
+              <button type="button" class="cam-btn" data-cam="iso">Iso</button>
+              <button type="button" class="cam-btn" data-cam="top">Top</button>
+              <button type="button" class="cam-btn" data-cam="side">Side</button>
+              <button type="button" class="cam-btn" data-cam="bottom">Bottom</button>
+            </div>
+          </div>
+
+          <div class="color-bar">
+            <div class="swatch-row" id="yarn-swatches" aria-label="Yarn color">
+              <span style="color:var(--s-muted);font-family:var(--s-mono);font-size:0.72rem;margin-right:2px">Yarn:</span>
+              <button type="button" class="swatch active" data-yarn="#d9c6a5" style="background:#d9c6a5" title="Oatmeal Cream"></button>
+              <button type="button" class="swatch" data-yarn="#7fa889" style="background:#7fa889" title="Sage"></button>
+              <button type="button" class="swatch" data-yarn="#cc7558" style="background:#cc7558" title="Terracotta"></button>
+              <button type="button" class="swatch" data-yarn="#a85c77" style="background:#a85c77" title="Berry"></button>
+              <button type="button" class="swatch" data-yarn="#5b7fa6" style="background:#5b7fa6" title="Denim"></button>
+              <button type="button" class="swatch" data-yarn="#d4a44e" style="background:#d4a44e" title="Mustard"></button>
+            </div>
+            <div class="legend">
+              <span><i class="dot" style="background:var(--s-green)"></i>inc</span>
+              <span><i class="dot" style="background:var(--s-red)"></i>dec</span>
+              <span><i class="dot" style="background:var(--s-amber)"></i>R1 / start</span>
+            </div>
+          </div>
+        </article>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Outer Size (W×D×H)</div>
+            <div class="stat-val" id="stat-size">—</div>
+            <div class="stat-sub" id="stat-inner">Incl. fabric thickness</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Fabric Thickness</div>
+            <div class="stat-val" id="stat-thick">—</div>
+            <div class="stat-sub" id="stat-gauge-sub">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Stitches / Rounds</div>
+            <div class="stat-val" id="stat-counts">—</div>
+            <div class="stat-sub" id="stat-max-circ">—</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Est. Yarn &amp; Flat Rule</div>
+            <div class="stat-val" id="stat-yarn">—</div>
+            <div class="stat-sub" id="stat-flat-rate">—</div>
+          </div>
+        </div>
+
+        <details class="cheat-card">
+          <summary>Crochet Shape Math Cheat Sheet</summary>
+          <div class="cheat-grid">
+            <div class="cheat-item">
+              <strong>Flat Circle — The 2π Rule</strong>
+              Each round grows radius by stitch height <code>h</code>, so circumference must grow by <code>2π·h/w</code>: <strong>+6</strong> for SC, <strong>+8</strong> for HDC, <strong>+12</strong> for DC, <strong>+16</strong> for TR. Fewer stitches cup upward; more stitches ruffle.
+            </div>
+            <div class="cheat-item">
+              <strong>Classic vs. Ideal Sphere</strong>
+              Standard amigurumi (<code>+6 / even / -6</code>) is a flat-poled drum until stuffed firmly. A true sphere scales each round by <code>N(θ) = N_max · sin(θ)</code>, slowing increases near the equator (<code>+6 → +4 → +2 → 0</code>).
+            </div>
+            <div class="cheat-item">
+              <strong>Flat-Bottom Bags (Oval vs. Rounded Rect)</strong>
+              An <em>oval</em> puts <code>+6/rnd</code> across 2 semicircular ends (<code>P = 2S + 2πR</code>). A <em>rounded rectangle</em> puts <code>inc3</code> in 4 corners (<code>+8/rnd</code>) so all 4 flat sides grow outward evenly, then <code>BLO</code> folds the walls upward to taper or flare.
+            </div>
+            <div class="cheat-item">
+              <strong>Flat-Bottom vs. True Round Bowls</strong>
+              A <em>flat-bottom bowl</em> expands at <code>+6/rnd</code> then folds 90° upward via <code>BLO</code>. A <em>true round bowl</em> uses the bottom hemisphere of an ideal sphere (<code>N(θ) = N_max·sin(θ)</code>) for a continuous curved base.
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- Right Column: Written Pattern, Shape Builders, Yarn & Gauge -->
+      <article class="studio-card">
+        <div class="panel-tabs" role="tablist">
+          <button type="button" class="panel-tab active" data-tab="pattern">Written Pattern</button>
+          <button type="button" class="panel-tab" data-tab="builder">Shape Builder</button>
+          <button type="button" class="panel-tab" data-tab="gauge">Yarn &amp; Gauge</button>
+        </div>
+
+        <div class="panel-body">
+          <!-- TAB 1: PRESETS & WRITTEN PATTERN -->
+          <div class="tab-pane active" id="pane-pattern">
+            <div>
+              <div class="cat-bar" id="preset-cats" role="tablist" aria-label="Preset categories">
+                <button type="button" class="cat-btn active" data-cat="circles">Circles</button>
+                <button type="button" class="cat-btn" data-cat="spheres">Spheres</button>
+                <button type="button" class="cat-btn" data-cat="bowls">Bowls</button>
+                <button type="button" class="cat-btn" data-cat="ovals">Ovals &amp; Bags</button>
+                <button type="button" class="cat-btn" data-cat="more">More</button>
+              </div>
+              <div class="preset-grid" id="preset-grid"></div>
+            </div>
+
+            <div class="math-note" id="preset-why"></div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="foundation-type">Base Foundation</label>
+                <select id="foundation-type">
+                  <option value="mr">Magic Ring (Circle)</option>
+                  <option value="oval">Chain Start (Oval / Pill)</option>
+                  <option value="rect">Rounded Rectangle (Bag Base)</option>
+                </select>
+              </div>
+              <div class="field" id="oval-chain-field" style="display:none">
+                <label for="oval-straight" id="lbl-oval-straight">Straight sts / side <strong id="oval-ch-label">ch 8</strong></label>
+                <input type="number" id="oval-straight" min="1" max="30" value="5">
+              </div>
+            </div>
+
+            <div>
+              <div class="section-head">
+                <h2 class="section-title">Written Crochet Pattern → 3D Render</h2>
+                <div style="display:flex;gap:0.35rem">
+                  <button type="button" class="btn-chip" id="btn-copy-pat">Copy</button>
+                  <button type="button" class="btn-chip" id="btn-help">Notation ?</button>
+                </div>
+              </div>
+              <textarea id="pattern-input" spellcheck="false" aria-label="Written crochet pattern" placeholder="Paste any written crochet pattern in the round..."></textarea>
+              <div class="syntax-help" id="syntax-help" hidden>
+                <strong>Paste standard written crochet notation directly:</strong><br>
+                • Start: <code>Rnd 1: 6 sc in magic ring (6)</code>, <code>ch 8</code> (oval), or <code>rect 8</code> (rounded-rect bag base)<br>
+                • Repeats: <code>*sc, inc* repeat around</code>, <code>[2 sc, inc] 6 times</code>, <code>(sc, dec) x6</code>, <code>inc in each st around</code>, <code>sc in each st around</code><br>
+                • Ranges: <code>Rnd 6-10: sc around</code> · <code>R6-10: 30 sc</code><br>
+                • 3D texture: <code>BLO</code> / <code>back loop only</code> (crisp fold ridge), <code>FLO</code>, <code>bobble</code> / <code>popcorn</code> / <code>puff</code> (3D bumps), <code>shell</code><br>
+                • Colors: <code>Change to Terracotta</code>, <code>Color: Sage</code>, <code>Color: #5b7fa6</code>, or <code>[Mustard] R8: 30 sc</code><br>
+                • Stitches: <code>sc</code>, <code>hdc</code>, <code>dc</code>, <code>tr</code>, <code>inc</code>, <code>inc3</code>, <code>dec</code> / <code>sc2tog</code> / <code>inv dec</code>, <code>dec3</code> · Toggle <strong>US / UK Terms</strong> in top nav.
+              </div>
+              <div class="warnings-box" id="pattern-warnings" hidden></div>
+            </div>
+
+            <div>
+              <div class="section-head">
+                <h2 class="section-title">Round-by-Round Geometry</h2>
+                <span style="font-size:0.7rem;color:var(--s-muted);font-family:var(--s-mono)">Hover row to highlight</span>
+              </div>
+              <div class="rounds-wrap">
+                <table class="rounds-table">
+                  <thead>
+                    <tr>
+                      <th>Rnd</th>
+                      <th>Sts</th>
+                      <th>Δ</th>
+                      <th>Span</th>
+                      <th>Behavior</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rounds-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: SHAPE BUILDER -->
+          <div class="tab-pane" id="pane-builder">
+            <div class="seg" role="group" aria-label="Builder mode" style="width:100%">
+              <button type="button" class="active" data-bmode="circle" style="flex:1">Circle</button>
+              <button type="button" data-bmode="sphere" style="flex:1">Sphere</button>
+              <button type="button" data-bmode="oval" style="flex:1">Oval / Bag</button>
+              <button type="button" data-bmode="vessel" style="flex:1">Bowl</button>
+            </div>
+
+            <div class="math-note" id="builder-math-note"></div>
+
+            <!-- Circle Builder -->
+            <div id="b-circle" class="b-group" style="display:flex;flex-direction:column;gap:0.75rem">
+              <div class="field">
+                <label>Starting Ring Stitches <strong id="val-bc-ring">6</strong></label>
+                <input type="range" id="bc-ring" min="3" max="16" value="6">
+              </div>
+              <div class="field">
+                <label>Increases per Round <strong id="val-bc-inc">6</strong></label>
+                <input type="range" id="bc-inc" min="0" max="18" value="6">
+              </div>
+              <div class="field">
+                <label>Number of Rounds <strong id="val-bc-rnds">7</strong></label>
+                <input type="range" id="bc-rnds" min="2" max="16" value="7">
+              </div>
+              <label class="check-row"><input type="checkbox" role="switch" id="bc-sync" checked> Match increases/round to starting ring</label>
+              <label class="check-row"><input type="checkbox" role="switch" id="bc-stagger" checked> Stagger increases (round circle vs. hexagon corners)</label>
+            </div>
+
+            <!-- Sphere Builder -->
+            <div id="b-sphere" class="b-group" style="display:none;flex-direction:column;gap:0.75rem">
+              <div class="field">
+                <label for="bs-method">Sphere Construction Method</label>
+                <select id="bs-method">
+                  <option value="ideal">Ideal Math Sphere (sin θ spacing)</option>
+                  <option value="classic">Classic Amigurumi (+ring / even / -ring)</option>
+                  <option value="egg">Egg / Pear (tapered crown)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Max Circumference (sts) <strong id="val-bs-max">36</strong></label>
+                <input type="range" id="bs-max" min="18" max="60" step="6" value="36">
+              </div>
+              <div class="field">
+                <label>Starting Ring Stitches <strong id="val-bs-ring">6</strong></label>
+                <input type="range" id="bs-ring" min="4" max="10" value="6">
+              </div>
+              <div class="field" id="bs-even-wrap" style="display:none">
+                <label>Straight Middle Rounds <strong id="val-bs-even">6</strong></label>
+                <input type="range" id="bs-even" min="0" max="12" value="6">
+              </div>
+              <label class="check-row"><input type="checkbox" role="switch" id="bs-stagger" checked> Stagger increases &amp; decreases</label>
+            </div>
+
+            <!-- Oval / Pill / Flat-Bottom Bag Builder -->
+            <div id="b-oval" class="b-group" style="display:none;flex-direction:column;gap:0.75rem">
+              <div class="field">
+                <label for="bo-style">Oval / Bag Style</label>
+                <select id="bo-style">
+                  <option value="rect-taper">Flat-Bottom Tapered Bag (rounded rect)</option>
+                  <option value="rect-box">Flat-Bottom Straight Tote / Pouch (rounded rect)</option>
+                  <option value="rect-flare">Flat-Bottom Flared Boat Tote (rounded rect)</option>
+                  <option value="flat">Flat Oval (coaster / sole)</option>
+                  <option value="capsule">3D Oval Capsule / Pill (closed)</option>
+                  <option value="basket">Oval Basket / Bucket Bag</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Long Side Start Stitches <strong id="val-bo-straight">8 (ch 11)</strong></label>
+                <input type="range" id="bo-straight" min="2" max="20" value="8">
+              </div>
+              <div class="field" id="bo-ends-wrap">
+                <label>Oval End Stitches Total <strong id="val-bo-ends">6 (3 + 3)</strong></label>
+                <input type="range" id="bo-ends" min="4" max="12" step="2" value="6">
+              </div>
+              <div class="field">
+                <label>Flat Base Depth (rounds) <strong id="val-bo-grow">4</strong></label>
+                <input type="range" id="bo-grow" min="2" max="8" value="4">
+              </div>
+              <div class="field" id="bo-walls-wrap">
+                <label>Bag / Wall Height (rounds) <strong id="val-bo-walls">10</strong></label>
+                <input type="range" id="bo-walls" min="0" max="18" value="10">
+              </div>
+              <div class="field" id="bo-taper-wrap">
+                <label>Wall Taper / Flare (per 2 rnds) <strong id="val-bo-taper">-2 (taper inward)</strong></label>
+                <input type="range" id="bo-taper" min="-4" max="4" step="2" value="-2">
+              </div>
+            </div>
+
+            <!-- Bowl Builder -->
+            <div id="b-vessel" class="b-group" style="display:none;flex-direction:column;gap:0.75rem">
+              <div class="field">
+                <label for="bv-style">Bowl Style</label>
+                <select id="bv-style">
+                  <option value="flat">Flat-Bottomed Bowl (crisp BLO base + walls)</option>
+                  <option value="round">True Round Bowl (hemisphere sin θ)</option>
+                  <option value="deep-round">Deep Round Bowl / Cup (round base + rim)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Starting Ring Stitches <strong id="val-bv-ring">6</strong></label>
+                <input type="range" id="bv-ring" min="4" max="12" value="6">
+              </div>
+              <div class="field" id="bv-base-wrap">
+                <label>Flat Base Rounds <strong id="val-bv-base">4</strong></label>
+                <input type="range" id="bv-base" min="2" max="8" value="4">
+              </div>
+              <div class="field" id="bv-rim-wrap" style="display:none">
+                <label>Rim Circumference (sts) <strong id="val-bv-rim">30</strong></label>
+                <input type="range" id="bv-rim" min="18" max="60" step="6" value="30">
+              </div>
+              <div class="field">
+                <label id="lbl-bv-walls">Wall Height (rounds) <strong id="val-bv-walls">5</strong></label>
+                <input type="range" id="bv-walls" min="0" max="12" value="5">
+              </div>
+              <div class="field" id="bv-taper-wrap">
+                <label>Wall Flare / Taper (sts / round) <strong id="val-bv-taper">0 (straight)</strong></label>
+                <input type="range" id="bv-taper" min="-3" max="3" value="0">
+              </div>
+              <label class="check-row"><input type="checkbox" role="switch" id="bv-stagger" checked> Stagger increases for a smooth round wall</label>
+            </div>
+
+            <button type="button" class="btn-cta" id="btn-open-generated">
+              Inspect &amp; Edit Generated Pattern →
+            </button>
+          </div>
+
+          <!-- TAB 3: YARN & GAUGE -->
+          <div class="tab-pane" id="pane-gauge">
+            <div class="field-row">
+              <div class="field">
+                <label for="stitch-type">Default Stitch (US)</label>
+                <select id="stitch-type">
+                  <option value="sc">SC — Single Crochet (flat = 6)</option>
+                  <option value="hdc">HDC — Half Double (flat = 8)</option>
+                  <option value="dc">DC — Double Crochet (flat = 12)</option>
+                  <option value="tr">TR — Treble Crochet (flat = 16)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="yarn-weight">Yarn Weight / Hook</label>
+                <select id="yarn-weight">
+                  <option value="lace">0 · Lace (2.0 mm)</option>
+                  <option value="fingering">1 · Fingering (2.75 mm)</option>
+                  <option value="sport">2 · Sport (3.5 mm)</option>
+                  <option value="dk">3 · DK (4.0 mm)</option>
+                  <option value="worsted" selected>4 · Worsted (5.0 mm)</option>
+                  <option value="bulky">5 · Bulky (6.5 mm)</option>
+                  <option value="superbulky">6 · Super Bulky (9.0 mm)</option>
+                  <option value="jumbo">7 · Blanket / Chenille (12 mm)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="math-note" id="gauge-math-note"></div>
+
+            <div class="field">
+              <label>Stitch Width <strong id="val-sw">6.5 mm</strong></label>
+              <input type="range" id="sl-sw" min="2.0" max="22.0" step="0.1" value="6.5">
+            </div>
+
+            <div class="field">
+              <label>Stitch Height <strong id="val-sh">6.2 mm</strong></label>
+              <input type="range" id="sl-sh" min="2.0" max="40.0" step="0.1" value="6.21">
+            </div>
+
+            <div class="field">
+              <label>Fabric Thickness <strong id="val-th">4.6 mm</strong></label>
+              <input type="range" id="sl-th" min="1.2" max="18.0" step="0.1" value="4.6">
+            </div>
+
+            <div class="field">
+              <label>Stuffing / Internal Pressure <strong id="val-stuff">0%</strong></label>
+              <input type="range" id="sl-stuff" min="0" max="100" step="5" value="0">
+              <span style="font-size:0.73rem;color:var(--s-muted)">Try 0% vs. 80% on Classic Sphere to see how fiberfill rounds out flat poles into a plush ball.</span>
+            </div>
+
+            <label class="check-row"><input type="checkbox" role="switch" id="chk-close-top" checked> Sew closing ring shut (amigurumi finish on closed shapes)</label>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer>
+    <p><a href="/">All tools</a> · Styled with <a href="https://yearn.ope.cool">yearn.css</a> · Single-file WebGL crochet math &amp; 3D yarn visualizer.</p>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS, STITCH & YARN TABLES, NAMED COLORS, 34 CATEGORIZED PRESETS
+  // =========================================================================
+  const STITCH_INFO = {
+    sc:  { name: 'Single Crochet (SC)', ratio: 6 / (2 * Math.PI),  yarnMul: [2.6, 2.2, 1.8] },
+    hdc: { name: 'Half Double (HDC)',   ratio: 8 / (2 * Math.PI),  yarnMul: [2.8, 3.0, 2.0] },
+    dc:  { name: 'Double Crochet (DC)', ratio: 12 / (2 * Math.PI), yarnMul: [3.0, 3.4, 2.2] },
+    tr:  { name: 'Treble Crochet (TR)', ratio: 16 / (2 * Math.PI), yarnMul: [3.2, 4.0, 2.4] },
+  };
+
+  const YARN_WEIGHTS = {
+    lace:       { label: 'Lace (#0)',         hook: '2.0 mm',  w: 3.0,  t: 2.0 },
+    fingering:  { label: 'Fingering (#1)',    hook: '2.75 mm', w: 3.8,  t: 2.6 },
+    sport:      { label: 'Sport (#2)',        hook: '3.5 mm',  w: 4.6,  t: 3.2 },
+    dk:         { label: 'DK (#3)',           hook: '4.0 mm',  w: 5.4,  t: 3.8 },
+    worsted:    { label: 'Worsted (#4)',      hook: '5.0 mm',  w: 6.5,  t: 4.6 },
+    bulky:      { label: 'Bulky (#5)',        hook: '6.5 mm',  w: 8.5,  t: 6.2 },
+    superbulky: { label: 'Super Bulky (#6)',  hook: '9.0 mm',  w: 11.5, t: 8.5 },
+    jumbo:      { label: 'Blanket (#7)',      hook: '12.0 mm', w: 16.0, t: 12.0 },
+  };
+
+  const NAMED_YARNS = {
+    cream: '#d9c6a5', oatmeal: '#d9c6a5', beige: '#d2be9d', ecru: '#e2d7c3', white: '#e8e5dd',
+    sage: '#7fa889', green: '#649672', forest: '#3f6c50', olive: '#7f8c54', mint: '#8cc7a9',
+    terracotta: '#cc7558', rust: '#b85c3e', orange: '#d98548', coral: '#de7868', red: '#b84848',
+    berry: '#a85c77', pink: '#d695a8', rose: '#c97b8e', burgundy: '#7c3548',
+    denim: '#5b7fa6', blue: '#5a88bd', navy: '#364d73', sky: '#83b2d9', teal: '#4d9299',
+    mustard: '#d4a44e', yellow: '#dfb857', gold: '#cfa146', ochre: '#c78c3c',
+    lavender: '#a28bc4', purple: '#7e63a8', brown: '#7c5a43', mocha: '#8f6c54',
+    charcoal: '#494e4c', gray: '#8a908d', grey: '#8a908d', black: '#2c302f',
+  };
+
+  const PRESETS = [
+    // --- CIRCLES ---
+    {
+      id: 'flat-6sc', cat: 'circles',
+      label: 'Flat Circle (6 SC)', meta: '+6/rnd · staggered',
+      why: '<strong>Flat SC Circle:</strong> Since <code>2π·h/w ≈ 6.0</code> for single crochet, adding +6 stitches each round keeps the disc completely flat. Staggering even rounds prevents hexagon corners.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.45, pitch: 0.88 },
+      pattern: [
+        'Rnd 1: 6 sc in magic ring (6)',
+        'Rnd 2: inc in each st around (12)',
+        'Rnd 3: *sc, inc* repeat around (18)',
+        'Rnd 4: sc, inc, (2 sc, inc) x5, sc (24)',
+        'Rnd 5: (3 sc, inc) x6 (30)',
+        'Rnd 6: 2 sc, inc, (4 sc, inc) x5, 2 sc (36)',
+        'Rnd 7: (5 sc, inc) x6 (42)',
+      ].join('\n')
+    },
+    {
+      id: 'hex-6sc', cat: 'circles',
+      label: 'Hexagon (Stacked)', meta: '+6/rnd · unstaggered',
+      why: '<strong>Why Unstaggered Circles Turn Hexagonal:</strong> Stacking every <code>inc</code> directly above the previous round’s increase concentrates extra width at 6 fixed angles, forming visible hexagon corners.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.25, pitch: 1.15 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: (2 sc, inc) x6 (24)',
+        'R5: (3 sc, inc) x6 (30)',
+        'R6: (4 sc, inc) x6 (36)',
+        'R7: (5 sc, inc) x6 (42)',
+      ].join('\n')
+    },
+    {
+      id: 'flat-8hdc', cat: 'circles',
+      label: 'Flat Circle (8 HDC)', meta: '+8/rnd · taller stitch',
+      why: '<strong>Half Double Crochet Circle:</strong> HDC is ~1.33× taller than SC, so <code>2π·h/w ≈ 8.0</code>. Starting with 8 HDC and adding +8/round keeps the circle completely flat.',
+      stitch: 'hdc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.45, pitch: 0.85 },
+      pattern: [
+        'R1: 8 hdc in MR (8)',
+        'R2: 8 inc (16)',
+        'R3: (hdc, inc) x8 (24)',
+        'R4: hdc, inc, (2 hdc, inc) x7, hdc (32)',
+        'R5: (3 hdc, inc) x8 (40)',
+        'R6: 2 hdc, inc, (4 hdc, inc) x7, 2 hdc (48)',
+      ].join('\n')
+    },
+    {
+      id: 'flat-12dc', cat: 'circles',
+      label: 'Flat Circle (12 DC)', meta: '+12/rnd · 2× height',
+      why: '<strong>Double Crochet Circle:</strong> DC is nearly twice as tall as SC, so each round expands radius twice as fast and requires <strong>12 stitches per round</strong> (<code>2π × 1.91 = 12.0</code>) to lie flat.',
+      stitch: 'dc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.45, pitch: 0.85 },
+      pattern: [
+        'R1: 12 dc in MR (12)',
+        'R2: 12 inc (24)',
+        'R3: (dc, inc) x12 (36)',
+        'R4: dc, inc, (2 dc, inc) x11, dc (48)',
+        'R5: (3 dc, inc) x12 (60)',
+      ].join('\n')
+    },
+    {
+      id: 'cup-5sc', cat: 'circles',
+      label: 'Cupping (5 SC Start)', meta: '+5/rnd · too few sts',
+      why: '<strong>Why 5 SC Cups Upward:</strong> Adding only +5 stitches/round leaves 1 stitch short of <code>2π</code> per round. The perimeter can’t reach flat radius, forcing the fabric upward into a shallow dish.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.55, pitch: 0.48 },
+      pattern: [
+        'R1: 5 sc in MR (5)',
+        'R2: 5 inc (10)',
+        'R3: (sc, inc) x5 (15)',
+        'R4: (2 sc, inc) x5 (20)',
+        'R5: (3 sc, inc) x5 (25)',
+        'R6: (4 sc, inc) x5 (30)',
+        'R7: (5 sc, inc) x5 (35)',
+      ].join('\n')
+    },
+    {
+      id: 'ruffle-8sc', cat: 'circles',
+      label: 'Ruffled Disc (8 SC)', meta: '+8/rnd · hyperbolic',
+      why: '<strong>Why 8 SC Ruffles:</strong> Adding +8 SC per round gives ~33% more circumference than a flat plane can hold. The excess fabric buckles out of the plane into smooth hyperbolic waves!',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.55, pitch: 0.62 },
+      pattern: [
+        'R1: 8 sc in MR (8)',
+        'R2: 8 inc (16)',
+        'R3: (sc, inc) x8 (24)',
+        'R4: (2 sc, inc) x8 (32)',
+        'R5: (3 sc, inc) x8 (40)',
+        'R6: (4 sc, inc) x8 (48)',
+        'R7: (5 sc, inc) x8 (56)',
+      ].join('\n')
+    },
+    {
+      id: 'coral-ruffle', cat: 'circles',
+      label: 'Coral Hyperbolic', meta: 'fast doubling · waves',
+      why: '<strong>Hyperbolic Coral:</strong> Increasing much faster than linear (like <code>(sc, inc)</code> repeatedly) produces exponential perimeter growth — the classic hyperbolic geometry used in crochet coral reefs.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.6, pitch: 0.58 },
+      pattern: [
+        'R1: 8 sc in MR (8)',
+        'R2: 8 inc (16)',
+        'R3: (sc, inc) x8 (24)',
+        'R4: (sc, inc) x12 (36)',
+        'R5: (sc, inc) x18 (54)',
+        'R6: (2 sc, inc) x18 (72)',
+      ].join('\n')
+    },
+
+    // --- SPHERES ---
+    {
+      id: 'ideal-sphere', cat: 'spheres',
+      label: 'Ideal Math Sphere', meta: '36 st · true sin(θ) ball',
+      why: '<strong>Ideal Crochet Sphere (Ms Premise-Conclusion):</strong> Stitch count follows <code>N(θ) = 36·sin(θ)</code>, tapering growth from <code>+6 → +4 → +2 → 0</code> near the equator for a genuinely round sphere even unstuffed!',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 15,
+      cam: { yaw: 0.55, pitch: 0.30 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: (2 sc, inc) x6 (24)',
+        'R5: (5 sc, inc) x4 (28)',
+        'R6: 3 sc, inc, (6 sc, inc) x3, 3 sc (32)',
+        'R7: (15 sc, inc) x2 (34)',
+        'R8: 8 sc, inc, 16 sc, inc, 8 sc (36)',
+        'R9-11: 36 sc (36)',
+        'R12: 8 sc, dec, 16 sc, dec, 8 sc (34)',
+        'R13: (15 sc, dec) x2 (32)',
+        'R14: 3 sc, dec, (6 sc, dec) x3, 3 sc (28)',
+        'R15: (5 sc, dec) x4 (24)',
+        'R16: (2 sc, dec) x6 (18)',
+        'R17: (sc, dec) x6 (12)',
+        'R18: 6 dec (6)',
+      ].join('\n')
+    },
+    {
+      id: 'classic-sphere', cat: 'spheres',
+      label: 'Classic Sphere (36)', meta: '+6 / 6 even / -6',
+      why: '<strong>Classic Amigurumi Ball:</strong> Easy to memorize (<code>+6/rnd</code>, straight middle, <code>-6/rnd</code>). Slide <em>Stuffing</em> in Yarn &amp; Gauge between 0% and 80% to see how fiberfill rounds out its flat poles!',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 70,
+      cam: { yaw: 0.55, pitch: 0.30 },
+      pattern: [
+        'Rnd 1: 6 sc in magic ring (6)',
+        'Rnd 2: inc in each st around (12)',
+        'Rnd 3: *sc, inc* repeat 6 times (18)',
+        'Rnd 4: sc, inc, (2 sc, inc) x5, sc (24)',
+        'Rnd 5: *3 sc, inc* repeat 6 times (30)',
+        'Rnd 6: 2 sc, inc, (4 sc, inc) x5, 2 sc (36)',
+        'Rnd 7-12: sc in each st around (36)',
+        'Rnd 13: 2 sc, dec, (4 sc, dec) x5, 2 sc (30)',
+        'Rnd 14: *3 sc, dec* repeat 6 times (24)',
+        'Rnd 15: sc, dec, (2 sc, dec) x5, sc (18)',
+        'Rnd 16: *sc, dec* repeat 6 times (12)',
+        'Rnd 17: dec 6 times, fasten off (6)',
+      ].join('\n')
+    },
+    {
+      id: 'mini-ball', cat: 'spheres',
+      label: 'Mini Ball (18 st)', meta: '6→18→6 · quick bead',
+      why: '<strong>Small Amigurumi Ball:</strong> Only 8 rounds total — ideal for beads, keychain charms, berries, or tiny heads. Moderate stuffing turns its short cylinder middle into a cute round marble.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 60,
+      cam: { yaw: 0.55, pitch: 0.30 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4-6: 18 sc (18)',
+        'R7: (sc, dec) x6 (12)',
+        'R8: 6 dec (6)',
+      ].join('\n')
+    },
+    {
+      id: 'large-sphere', cat: 'spheres',
+      label: 'Large Sphere (48)', meta: '48 st · smooth sin(θ)',
+      why: '<strong>Large 48-Stitch Plushie Sphere:</strong> Larger spheres need extra slow-transition rounds near the equator (<code>+6 → +4 → +2 → 0</code>) so the top and bottom stay smoothly spherical.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 25,
+      cam: { yaw: 0.55, pitch: 0.30 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: (2 sc, inc) x6 (24)',
+        'R5: (3 sc, inc) x6 (30)',
+        'R6: (4 sc, inc) x6 (36)',
+        'R7: (8 sc, inc) x4 (40)',
+        'R8: (9 sc, inc) x4 (44)',
+        'R9: (21 sc, inc) x2 (46)',
+        'R10: (22 sc, inc) x2 (48)',
+        'R11-14: 48 sc (48)',
+        'R15: (22 sc, dec) x2 (46)',
+        'R16: (21 sc, dec) x2 (44)',
+        'R17: (9 sc, dec) x4 (40)',
+        'R18: (8 sc, dec) x4 (36)',
+        'R19: (4 sc, dec) x6 (30)',
+        'R20: (3 sc, dec) x6 (24)',
+        'R21: (2 sc, dec) x6 (18)',
+        'R22: (sc, dec) x6 (12)',
+        'R23: 6 dec (6)',
+      ].join('\n')
+    },
+    {
+      id: 'egg', cat: 'spheres',
+      label: 'Egg / Pear Body', meta: 'broad base · slow taper',
+      why: '<strong>Egg / Amigurumi Body:</strong> Expands quickly at +6/rnd for a plump rounded base, then decreases slowly (-3/rnd interspersed with even rounds) to stretch into an organic tapered crown.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 45,
+      cam: { yaw: 0.55, pitch: 0.26 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: (2 sc, inc) x6 (24)',
+        'R5: (3 sc, inc) x6 (30)',
+        'R6-8: 30 sc (30)',
+        'R9: (8 sc, dec) x3 (27)',
+        'R10: 27 sc (27)',
+        'R11: (7 sc, dec) x3 (24)',
+        'R12: (6 sc, dec) x3 (21)',
+        'R13: (5 sc, dec) x3 (18)',
+        'R14: (2 sc, dec) x4, 2 sc (14)',
+        'R15: (sc, dec) x4, 2 sc (10)',
+        'R16: 5 dec (5)',
+      ].join('\n')
+    },
+    {
+      id: 'teardrop', cat: 'spheres',
+      label: 'Teardrop / Raindrop', meta: '4 sc tip · round base',
+      why: '<strong>Teardrop Shape:</strong> Starts tiny (4 SC) and expands slowly (+3/rnd) to draw out a sharp tip, then closes rapidly (-6/rnd) at the bottom into a round drop.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 35,
+      cam: { yaw: 0.55, pitch: 0.26 },
+      pattern: [
+        'R1: 4 sc in MR (4)',
+        'R2: (sc, inc) x2 (6)',
+        'R3: (sc, inc) x3 (9)',
+        'R4: (2 sc, inc) x3 (12)',
+        'R5: (3 sc, inc) x3 (15)',
+        'R6: (4 sc, inc) x3 (18)',
+        'R7: (5 sc, inc) x3 (21)',
+        'R8: (6 sc, inc) x3 (24)',
+        'R9: (7 sc, inc) x3 (27)',
+        'R10-12: 27 sc (27)',
+        'R13: (7 sc, dec) x3 (24)',
+        'R14: (2 sc, dec) x6 (18)',
+        'R15: (sc, dec) x6 (12)',
+        'R16: 6 dec (6)',
+      ].join('\n')
+    },
+
+    // --- BOWLS ---
+    {
+      id: 'bowl-flat-mini', cat: 'bowls',
+      label: 'Flat-Bottom Mini Bowl', meta: '24 st · BLO corner dish',
+      why: '<strong>Small Flat-Bottom Dish:</strong> 4 flat rounds to 24 sts create a crisp flat base (~5.4 cm), then <code>BLO</code> on R5 folds the wall cleanly 90° upward with a subtle front-loop ridge!',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.52 },
+      pattern: [
+        'Rnd 1: 6 sc in magic ring (6)',
+        'Rnd 2: inc in each st around (12)',
+        'Rnd 3: *sc, inc* repeat around (18)',
+        'Rnd 4: sc, inc, (2 sc, inc) x5, sc (24)',
+        'Rnd 5: BLO sc in each st around (24)',
+        'Rnd 6-8: sc in each st around (24)',
+      ].join('\n')
+    },
+    {
+      id: 'bowl-flat-med', cat: 'bowls',
+      label: 'Flat-Bottom Bowl', meta: '30 st · catchall basket',
+      why: '<strong>Classic Flat-Bottom Bowl / Basket:</strong> Grow a flat 6-SC circle to 30 stitches (~6.7 cm base), work R6 in <code>BLO</code> for a crisp corner fold, then work 5 upright wall rounds.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.48 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: sc, inc, (2 sc, inc) x5, sc (24)',
+        'R5: (3 sc, inc) x6 (30)',
+        'R6: BLO 30 sc (30)',
+        'R7-11: 30 sc (30)',
+      ].join('\n')
+    },
+    {
+      id: 'bowl-flat-flared', cat: 'bowls',
+      label: 'Flat-Bottom Flared', meta: '24→33 st · open dish',
+      why: '<strong>Flat-Bottom Flared Bowl:</strong> Starts with a flat 24-st base, folds upward with 1 <code>BLO</code> round, then adds just <code>+3/rnd</code> (half the flat rate) so the walls angle gently outward.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.50 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: sc, inc, (2 sc, inc) x5, sc (24)',
+        'R5: BLO 24 sc (24)',
+        'R6: (7 sc, inc) x3 (27)',
+        'R7: 4 sc, inc, (8 sc, inc) x2, 4 sc (30)',
+        'R8: (9 sc, inc) x3 (33)',
+        'R9: 33 sc (33)',
+      ].join('\n')
+    },
+    {
+      id: 'bowl-round-mini', cat: 'bowls',
+      label: 'True Round Mini Bowl', meta: '24 st · sin(θ) hemisphere',
+      why: '<strong>True Round Mini Bowl (Hemisphere):</strong> Uses the bottom half of an ideal sphere (<code>+6 → +4 → +2 → 0</code>). Check <em>Cross-Section</em> to see it hug the dashed hemisphere arc smoothly!',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.48 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (2 sc, inc) x4 (16)',
+        'R4: 2 sc, inc, (3 sc, inc) x3, sc (20)',
+        'R5: (9 sc, inc) x2 (22)',
+        'R6: 5 sc, inc, 10 sc, inc, 5 sc (24)',
+        'R7: 24 sc (24)',
+      ].join('\n')
+    },
+    {
+      id: 'bowl-round-med', cat: 'bowls',
+      label: 'True Round Bowl (36)', meta: '36 st · smooth hemisphere',
+      why: '<strong>True Round Hemisphere Bowl (36 st):</strong> Follows <code>N(θ) = 36·sin(θ)</code> across 9 rounds from 0° to 90°. Gradually slowing increases creates a continuous spherical curve all the way to the rim.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.46 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: sc, inc, (2 sc, inc) x5, sc (24)',
+        'R5: (5 sc, inc) x4 (28)',
+        'R6: 3 sc, inc, (6 sc, inc) x3, 3 sc (32)',
+        'R7: (15 sc, inc) x2 (34)',
+        'R8: 8 sc, inc, 16 sc, inc, 8 sc (36)',
+        'R9: 36 sc (36)',
+      ].join('\n')
+    },
+    {
+      id: 'bowl-striped-bobble', cat: 'bowls',
+      label: 'Striped Bobble Bowl', meta: 'colors · BLO · 3D bobbles',
+      why: '<strong>Written Pattern Showcase:</strong> Demonstrates natural English repeats, <code>BLO</code> fold ridge, <code>Change to</code> yarn color stripes, and protruding 3D <code>bobble</code> stitches!',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.46 },
+      pattern: [
+        'Color: Cream',
+        'Rnd 1: 6 sc in magic ring (6)',
+        'Rnd 2: inc in each st around (12)',
+        'Rnd 3: *sc, inc* repeat around (18)',
+        'Rnd 4: sc, inc, (2 sc, inc) x5, sc (24)',
+        'Rnd 5: (3 sc, inc) x6 (30)',
+        'Change to Sage',
+        'Rnd 6: BLO sc in each st around (30)',
+        'Rnd 7-8: sc in each st around (30)',
+        'Change to Terracotta',
+        'Rnd 9: *2 sc, bobble* repeat around (30)',
+        'Change to Cream',
+        'Rnd 10-11: sc in each st around (30)',
+      ].join('\n')
+    },
+
+    // --- OVALS & FLAT-BOTTOM BAGS ---
+    {
+      id: 'bag-rect-tapered', cat: 'ovals',
+      label: 'Tapered Flat-Bottom Bag', meta: 'rounded rect · tapers up',
+      why: '<strong>Rounded-Rectangle Tapered Bag:</strong> Putting <code>inc3</code> in 4 corners adds <strong>+8 sts/rnd</strong> so all 4 flat sides grow evenly into a rounded rectangle. A <code>BLO</code> fold turns straight up, then gentle <code>-2</code> decreases every other round taper the bag toward the top opening!',
+      stitch: 'sc', foundation: 'rect', straight: 8, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.40 },
+      pattern: [
+        'rect 8',
+        'R1: 8 sc, 3 sc, 8 sc, 3 sc (22)',
+        'R2: 8 sc, inc3, sc, inc3, 8 sc, inc3, sc, inc3 (30)',
+        'R3: 10 sc, inc3, 3 sc, inc3, 10 sc, inc3, 3 sc, inc3 (38)',
+        'R4: 12 sc, inc3, 5 sc, inc3, 12 sc, inc3, 5 sc, inc3 (46)',
+        'R5: BLO 46 sc (46)',
+        'R6: 46 sc (46)',
+        'R7: (21 sc, dec) x2 (44)',
+        'R8: 44 sc (44)',
+        'R9: (20 sc, dec) x2 (42)',
+        'R10: 42 sc (42)',
+        'R11: (19 sc, dec) x2 (40)',
+        'R12: 40 sc (40)',
+        'R13: (18 sc, dec) x2 (38)',
+        'R14: 38 sc (38)',
+        'R15: (17 sc, dec) x2 (36)',
+        'R16: 36 sc (36)',
+      ].join('\n')
+    },
+    {
+      id: 'bag-rect-flare', cat: 'ovals',
+      label: 'Flared Market Tote', meta: 'rounded rect · boat tote',
+      why: '<strong>Flat-Bottom Boat / Market Tote:</strong> Same 4-corner <code>+8/rnd</code> rounded-rectangle base + <code>BLO</code> corner fold, then gentle <code>+2</code> side increases every 3rd round flare the bag outward toward the handles.',
+      stitch: 'sc', foundation: 'rect', straight: 10, stuffing: 0,
+      cam: { yaw: 0.56, pitch: 0.38 },
+      pattern: [
+        'rect 10',
+        'R1: 10 sc, 3 sc, 10 sc, 3 sc (26)',
+        'R2: 10 sc, inc3, sc, inc3, 10 sc, inc3, sc, inc3 (34)',
+        'R3: 12 sc, inc3, 3 sc, inc3, 12 sc, inc3, 3 sc, inc3 (42)',
+        'R4: 14 sc, inc3, 5 sc, inc3, 14 sc, inc3, 5 sc, inc3 (50)',
+        'R5: BLO 50 sc (50)',
+        'R6-7: 50 sc (50)',
+        'R8: (24 sc, inc) x2 (52)',
+        'R9-10: 52 sc (52)',
+        'R11: (25 sc, inc) x2 (54)',
+        'R12-13: 54 sc (54)',
+        'R14: (26 sc, inc) x2 (56)',
+        'R15-16: 56 sc (56)',
+      ].join('\n')
+    },
+    {
+      id: 'bag-rect-pouch', cat: 'ovals',
+      label: 'Boxy Zip Pouch', meta: 'rounded rect · straight walls',
+      why: '<strong>Structured Flat-Bottom Pouch:</strong> A 3-round rounded-rectangle base (<code>rect 8</code>) folded upright with <code>BLO</code> and worked completely even creates a crisp rectangular pouch or organizer.',
+      stitch: 'sc', foundation: 'rect', straight: 8, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.42 },
+      pattern: [
+        'rect 8',
+        'R1: 8 sc, 3 sc, 8 sc, 3 sc (22)',
+        'R2: 8 sc, inc3, sc, inc3, 8 sc, inc3, sc, inc3 (30)',
+        'R3: 10 sc, inc3, 3 sc, inc3, 10 sc, inc3, 3 sc, inc3 (38)',
+        'R4: BLO 38 sc (38)',
+        'R5-11: 38 sc (38)',
+      ].join('\n')
+    },
+    {
+      id: 'bag-oval-bucket', cat: 'ovals',
+      label: 'Tapered Oval Bucket', meta: 'ch 10 · oval base + taper',
+      why: '<strong>Oval-Bottom Bucket / Drawstring Bag:</strong> Uses a smooth semicircular oval base (<code>+6/rnd</code>), folds upright via <code>BLO</code>, then gently tapers inward (<code>-2</code> every other round) for a soft bucket silhouette.',
+      stitch: 'sc', foundation: 'oval', straight: 7, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.42 },
+      pattern: [
+        'ch 10',
+        'R1: 7 sc, 3 sc, 7 sc, 3 sc (20)',
+        'R2: 7 sc, 3 inc, 7 sc, 3 inc (26)',
+        'R3: 7 sc, (sc, inc) x3, 7 sc, (sc, inc) x3 (32)',
+        'R4: 7 sc, (2 sc, inc) x3, 7 sc, (2 sc, inc) x3 (38)',
+        'R5: BLO 38 sc (38)',
+        'R6-7: 38 sc (38)',
+        'R8: (17 sc, dec) x2 (36)',
+        'R9: 36 sc (36)',
+        'R10: (16 sc, dec) x2 (34)',
+        'R11: 34 sc (34)',
+        'R12: (15 sc, dec) x2 (32)',
+        'R13-14: 32 sc (32)',
+      ].join('\n')
+    },
+    {
+      id: 'flat-oval', cat: 'ovals',
+      label: 'Flat Oval Coaster', meta: 'ch 8 · 5 straight sts',
+      why: '<strong>Flat Oval Math:</strong> Think of an oval as a 6-SC flat circle split in half with 5 straight stitches inserted between. Straight sides never increase; all +6 increases happen on the two curved ends (3 per end).',
+      stitch: 'sc', foundation: 'oval', straight: 5, stuffing: 0,
+      cam: { yaw: 0.45, pitch: 0.88 },
+      pattern: [
+        'ch 8',
+        'R1: 5 sc, 3 sc, 5 sc, 3 sc (16)',
+        'R2: 5 sc, 3 inc, 5 sc, 3 inc (22)',
+        'R3: 5 sc, (sc, inc) x3, 5 sc, (sc, inc) x3 (28)',
+        'R4: 5 sc, (2 sc, inc) x3, 5 sc, (2 sc, inc) x3 (34)',
+        'R5: 5 sc, (3 sc, inc) x3, 5 sc, (3 sc, inc) x3 (40)',
+      ].join('\n')
+    },
+    {
+      id: 'oval-capsule', cat: 'ovals',
+      label: '3D Oval Capsule', meta: 'ch 8 · plush pill/body',
+      why: '<strong>3D Capsule / Amigurumi Torso:</strong> Grow a flat oval base, work even straight wall rounds (<code>+0/rnd</code>), then mirror the end decreases to close into an elongated 3D pill!',
+      stitch: 'sc', foundation: 'oval', straight: 5, stuffing: 65,
+      cam: { yaw: 0.62, pitch: 0.36 },
+      pattern: [
+        'ch 8',
+        'R1: 5 sc, 3 sc, 5 sc, 3 sc (16)',
+        'R2: 5 sc, 3 inc, 5 sc, 3 inc (22)',
+        'R3: 5 sc, (sc, inc) x3, 5 sc, (sc, inc) x3 (28)',
+        'R4: 5 sc, (2 sc, inc) x3, 5 sc, (2 sc, inc) x3 (34)',
+        'R5-9: 34 sc (34)',
+        'R10: 5 sc, (2 sc, dec) x3, 5 sc, (2 sc, dec) x3 (28)',
+        'R11: 5 sc, (sc, dec) x3, 5 sc, (sc, dec) x3 (22)',
+        'R12: 5 sc, 3 dec, 5 sc, 3 dec (16)',
+      ].join('\n')
+    },
+    {
+      id: 'long-oval', cat: 'ovals',
+      label: 'Long Oval / Sole', meta: 'ch 14 · 11 straight sts',
+      why: '<strong>Elongated Oval:</strong> Increasing the starting chain from <code>ch 8</code> to <code>ch 14</code> only lengthens the straight middle (11 sts/side). The end-increase formula stays identical (+3 per end)!',
+      stitch: 'sc', foundation: 'oval', straight: 11, stuffing: 0,
+      cam: { yaw: 0.42, pitch: 0.88 },
+      pattern: [
+        'ch 14',
+        'R1: 11 sc, 3 sc, 11 sc, 3 sc (28)',
+        'R2: 11 sc, 3 inc, 11 sc, 3 inc (34)',
+        'R3: 11 sc, (sc, inc) x3, 11 sc, (sc, inc) x3 (40)',
+        'R4: 11 sc, (2 sc, inc) x3, 11 sc, (2 sc, inc) x3 (46)',
+      ].join('\n')
+    },
+    {
+      id: 'snout', cat: 'ovals',
+      label: 'Amigurumi Snout', meta: 'ch 5 · short oval nose',
+      why: '<strong>Plushie Muzzle / Snout:</strong> A tiny <code>ch 5</code> (2 straight stitches/side) grown for 3 rounds plus 3 even wall rounds creates the classic rounded oval muzzle for bears and dogs.',
+      stitch: 'sc', foundation: 'oval', straight: 2, stuffing: 25,
+      cam: { yaw: 0.62, pitch: 0.45 },
+      pattern: [
+        'ch 5',
+        'R1: 2 sc, 3 sc, 2 sc, 3 sc (10)',
+        'R2: 2 sc, 3 inc, 2 sc, 3 inc (16)',
+        'R3: 2 sc, (sc, inc) x3, 2 sc, (sc, inc) x3 (22)',
+        'R4-6: 22 sc (22)',
+      ].join('\n')
+    },
+
+    // --- MORE (CONES, TUBES, VASES & BENDS) ---
+    {
+      id: 'narrow-cone', cat: 'more',
+      label: 'Narrow Cone / Horn', meta: '+2/rnd · tall & pointy',
+      why: '<strong>Pointy Cone Math:</strong> Adding only +2 stitches per round (⅓ of the flat rate) forces most of each stitch’s height upward vertically, forming a steep horn, carrot, or wizard hat.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.55, pitch: 0.28 },
+      pattern: [
+        'R1: 4 sc in MR (4)',
+        'R2: (sc, inc) x2 (6)',
+        'R3: (2 sc, inc) x2 (8)',
+        'R4: (3 sc, inc) x2 (10)',
+        'R5: (4 sc, inc) x2 (12)',
+        'R6: (5 sc, inc) x2 (14)',
+        'R7: (6 sc, inc) x2 (16)',
+        'R8: (7 sc, inc) x2 (18)',
+        'R9: (8 sc, inc) x2 (20)',
+        'R10: (9 sc, inc) x2 (22)',
+      ].join('\n')
+    },
+    {
+      id: 'wide-cone', cat: 'more',
+      label: 'Wide Cone / Hat', meta: '+4/rnd · 45° slope',
+      why: '<strong>Medium Cone (+4/rnd):</strong> At 4 of 6 flat stitches per round (<code>ΔR/h ≈ 0.67</code>), the slope sits near a 45° cone angle — great for lampshades, party hats, and tree toppers.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.55, pitch: 0.36 },
+      pattern: [
+        'R1: 4 sc in MR (4)',
+        'R2: 4 inc (8)',
+        'R3: (sc, inc) x4 (12)',
+        'R4: (2 sc, inc) x4 (16)',
+        'R5: (3 sc, inc) x4 (20)',
+        'R6: (4 sc, inc) x4 (24)',
+        'R7: (5 sc, inc) x4 (28)',
+        'R8: (6 sc, inc) x4 (32)',
+      ].join('\n')
+    },
+    {
+      id: 'cylinder', cat: 'more',
+      label: 'Cylinder / Limb', meta: '18 st · straight tube',
+      why: '<strong>Amigurumi Limb / Cup Cozy:</strong> Reach your target tube diameter quickly (R1–R3 to 18 sts), then repeat <code>18 sc</code> with zero increases for straight vertical sides.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.55, pitch: 0.34 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4-13: 18 sc (18)',
+      ].join('\n')
+    },
+    {
+      id: 'vase', cat: 'more',
+      label: 'Tapered Vase / Bell', meta: 'bulb → narrow neck → flare',
+      why: '<strong>Shaped Vessel:</strong> Combining a flat base, gradual outward/inward slopes (<code>-3/rnd</code> so it rises while narrowing), a straight neck, and a <code>+3/rnd</code> flared lip creates a graceful vase.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.55, pitch: 0.28 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: (2 sc, inc) x6 (24)',
+        'R5: (7 sc, inc) x3 (27)',
+        'R6: (8 sc, inc) x3 (30)',
+        'R7-8: 30 sc (30)',
+        'R9: (8 sc, dec) x3 (27)',
+        'R10: (7 sc, dec) x3 (24)',
+        'R11: (6 sc, dec) x3 (21)',
+        'R12: (5 sc, dec) x3 (18)',
+        'R13-14: 18 sc (18)',
+        'R15: (5 sc, inc) x3 (21)',
+        'R16: (6 sc, inc) x3 (24)',
+      ].join('\n')
+    },
+    {
+      id: 'curved-tube', cat: 'more',
+      label: 'Curved Bend / Elbow', meta: 'sc inside · dc outside',
+      why: '<strong>Curving a Tube with Stitch Heights:</strong> Working short <code>sc</code> stitches on one side and tall <code>dc</code> stitches on the opposite side lengthens the outer wall, bending the tube smoothly!',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.25, pitch: 0.22 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4-5: 18 sc (18)',
+        'R6: 5 sc, 2 hdc, 4 dc, 2 hdc, 5 sc (18)',
+        'R7: 5 sc, 2 hdc, 4 dc, 2 hdc, 5 sc (18)',
+        'R8: 5 sc, 2 hdc, 4 dc, 2 hdc, 5 sc (18)',
+        'R9: 5 sc, 2 hdc, 4 dc, 2 hdc, 5 sc (18)',
+        'R10-12: 18 sc (18)',
+      ].join('\n')
+    },
+    {
+      id: 'bowl-round-deep', cat: 'more',
+      label: 'Deep Round Teacup', meta: '30 st · round base + rim',
+      why: '<strong>Deep Rounded Bowl / Teacup:</strong> Smooth <code>sin(θ)</code> hemisphere base up to 30 stitches (<code>6 → 12 → 18 → 22 → 26 → 28 → 30</code>), finished with 3 straight vertical rim rounds.',
+      stitch: 'sc', foundation: 'mr', straight: 0, stuffing: 0,
+      cam: { yaw: 0.58, pitch: 0.44 },
+      pattern: [
+        'R1: 6 sc in MR (6)',
+        'R2: 6 inc (12)',
+        'R3: (sc, inc) x6 (18)',
+        'R4: (4 sc, inc) x2, (3 sc, inc) x2 (22)',
+        'R5: (5 sc, inc) x2, (4 sc, inc) x2 (26)',
+        'R6: (12 sc, inc) x2 (28)',
+        'R7: 6 sc, inc, 13 sc, inc, 7 sc (30)',
+        'R8-10: 30 sc (30)',
+      ].join('\n')
+    },
+  ];
+
+  // =========================================================================
+  // 2. APPLICATION STATE
+  // =========================================================================
+  const state = {
+    theme: 'dark',
+    unit: 'cm',
+    term: 'us',
+    view: '3d',
+    colorMode: 'yarn',
+    yarnHex: '#d9c6a5',
+    cutaway: false,
+    showStitches: true,
+    autoSpin: false,
+    activeCat: 'circles',
+    activePreset: 'flat-6sc',
+    activeTab: 'pattern',
+    builderMode: 'circle',
+
+    foundation: 'mr', // 'mr' | 'oval' | 'rect'
+    ovalStraight: 5,
+    patternText: PRESETS[0].pattern,
+
+    stitchType: 'sc',
+    yarnWeight: 'worsted',
+    stitchW: 6.5,
+    stitchH: 6.5 * STITCH_INFO.sc.ratio,
+    thickness: 4.6,
+    stuffing: 0,
+    closeTop: true,
+
+    cam: { yaw: 0.45, pitch: 0.88, zoom: 1.0 },
+    hoverRound: -1,
+
+    parsed: null,
+    model: null,
+  };
+
+  // =========================================================================
+  // 3. FULL WRITTEN CROCHET NOTATION PARSER & FORMATTER
+  // =========================================================================
+  function opInOut(op) {
+    if (op === 'inc') return [1, 2];
+    if (op === 'inc3') return [1, 3];
+    if (op === 'shell') return [1, 5];
+    if (op === 'dec') return [2, 1];
+    if (op === 'dec3') return [3, 1];
+    return [1, 1];
+  }
+
+  function resolveNamedColor(tok) {
+    if (!tok) return null;
+    const s = tok.trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/i.test(s)) return s;
+    if (NAMED_YARNS[s]) return NAMED_YARNS[s];
+    for (const [k, hex] of Object.entries(NAMED_YARNS)) {
+      if (new RegExp(`\\b${k}\\b`, 'i').test(s)) return hex;
+    }
+    return null;
+  }
+
+  function convertUKtoUS(text) {
+    return text
+      .replace(/\bdtr2tog\b/gi, '__TR2TOG__')
+      .replace(/\btr2tog\b/gi, '__DC2TOG__')
+      .replace(/\bhtr2tog\b/gi, '__HDC2TOG__')
+      .replace(/\bdc2tog\b/gi, '__SC2TOG__')
+      .replace(/\bdtr\b/gi, '__TR__')
+      .replace(/\btr\b/gi, '__DC__')
+      .replace(/\bhtr\b/gi, '__HDC__')
+      .replace(/\bdc\b/gi, '__SC__')
+      .replace(/__TR2TOG__/g, 'tr2tog')
+      .replace(/__DC2TOG__/g, 'dc2tog')
+      .replace(/__HDC2TOG__/g, 'hdc2tog')
+      .replace(/__SC2TOG__/g, 'sc2tog')
+      .replace(/__TR__/g, 'tr')
+      .replace(/__DC__/g, 'dc')
+      .replace(/__HDC__/g, 'hdc')
+      .replace(/__SC__/g, 'sc');
+  }
+
+  function normalizeWrittenLine(str) {
+    let s = str.trim();
+    if (state.term === 'uk') s = convertUKtoUS(s);
+
+    s = s.replace(/\s*(?:[=—–-]\s*\d+\s*(?:sts?|stitches?)?|\(\s*\d+\s*(?:sts?|stitches?)?\s*\)|\[\s*\d+\s*(?:sts?|stitches?)?\s*\])\s*$/i, '').trim();
+    s = s.replace(/[,.;]?\s*\b(?:sl\s*st\s+to\s+join|join\s+with\s+(?:a\s+)?sl\s*st|fasten\s+off|cut\s+yarn|leave\s+a?\s*long\s+tail[^,;]*|fo|place\s+(?:stitch\s+)?marker|pm|ch\s*1\s+and\s+turn|ch\s*1\s*,?\s*turn|do\s+not\s+turn|stuff\s*(?:firmly|lightly|now|well)?)\b/gi, '');
+
+    s = s.replace(/\bch\s*2\s*,\s*(\d+)\s*(sc|hdc|dc|tr)\s+in\s+(?:the\s+)?2nd\s+ch(?:\s+from\s+hook)?\b/gi, '$1 $2');
+    s = s.replace(/\b(?:in|into)\s+(?:a\s+|the\s+)?(?:magic\s+(?:ring|circle)|mr|mc|ring)\b/gi, '');
+    s = s.replace(/\b(?:make\s+a\s+)?(?:magic\s+(?:ring|circle)|mr|mc)\s*[,:]?\s*/gi, '');
+
+    s = s.replace(/\*([^*]+?)(?:;\s*rep(?:eat)?\s+from\s*\*|\*)\s*(?:rep(?:eat)?\s*(?:from\s*\*\s*)?)?(?:(?:x|\*|×)\s*(\d+)|(\d+)\s*times?|around|to\s+end)?/gi, (_, inner, n1, n2) => {
+      const cnt = n1 || n2;
+      return `(${inner.trim()}) ${cnt ? 'x' + cnt : 'around'}`;
+    });
+    s = s.replace(/\*([^;]+?)[,;]\s*rep(?:eat)?\s+from\s*\*\s*(?:(?:x|\*|×)\s*(\d+)|(\d+)\s*times?|around|to\s+end)?/gi, (_, inner, n1, n2) => {
+      const cnt = n1 || n2;
+      return `(${inner.trim()}) ${cnt ? 'x' + cnt : 'around'}`;
+    });
+
+    s = s.replace(/\b(?:work\s+)?(?:2\s*(?:sc|hdc|dc|tr)|inc)\s+in\s+(?:each|every)\s+(?:st|stitch)\s*(?:around)?\b/gi, 'inc around');
+    s = s.replace(/\b(?:work\s+)?(?:1\s*)?(sc|hdc|dc|tr)\s+in\s+(?:each|every|all)\s+(?:st|sts|stitch|stitches)\s*(?:around)?\b/gi, '$1 around');
+    s = s.replace(/\b(?:inv(?:isible)?\s*dec(?:rease)?|sc\s*2\s*tog)\s+(?:in\s+each\s+st\s+)?around\b/gi, 'dec around');
+    s = s.replace(/\b3\s*(?:sc|hdc|dc|tr)\s+in\s+(?:the\s+)?(?:next|same|last|corner)\s+(?:st|stitch|ch)\b/gi, 'inc3');
+    s = s.replace(/\b2\s*(?:sc|hdc|dc|tr)\s+in\s+(?:the\s+)?(?:next|same|last|corner)\s+(?:st|stitch|ch)\b/gi, 'inc');
+    s = s.replace(/\b5\s*(?:dc|hdc|tr|sc)\s+in\s+(?:the\s+)?(?:next|same)\s+(?:st|stitch|sp|space)\b/gi, 'shell');
+    s = s.replace(/\b(?:1\s+)?(sc|hdc|dc|tr)\s+in\s+(?:the\s+)?next\s+(\d+)\s+(?:sts?|stitches|ch|chains)\b/gi, '$2 $1');
+    s = s.replace(/\b(?:1\s+)?(sc|hdc|dc|tr)\s+in\s+(?:the\s+)?next\s+(?:st|stitch|ch)\b/gi, '1 $1');
+    s = s.replace(/\binc\s+in\s+(?:the\s+)?next\s+(?:st|stitch|ch)\b/gi, 'inc');
+    s = s.replace(/\binv(?:isible)?\s*dec(?:rease)?\b/gi, 'dec');
+    s = s.replace(/\b(?:bobble\s*st(?:itch)?|bo\s*st|bobble|popcorn|puff\s*st(?:itch)?|puff|cluster|cl)\b/gi, 'bobble');
+    s = s.replace(/\b(?:rep(?:eat)?\s+)?to\s+end\b/gi, 'around');
+    s = s.replace(/\brep(?:eat)?\s+(\d+)\s*times?\b/gi, 'x$1');
+    s = s.replace(/\b(\d+)\s*times?\b/gi, 'x$1');
+    s = s.replace(/\brep(?:eat)?\s+around\b/gi, 'around');
+
+    return s.trim();
+  }
+
+  function parseTokenList(str, defaultSt) {
+    const ops = [];
+    const work = normalizeWrittenLine(str);
+
+    const segments = [];
+    const groupRe = /[\(\[\{]([^\)\]\}]+)[\)\]\}]\s*(?:(?:x|\*|×)\s*(\d+)|around)?/gi;
+    let last = 0, m;
+    while ((m = groupRe.exec(work)) !== null) {
+      if (m.index > last) segments.push({ type: 'raw', text: work.slice(last, m.index) });
+      const repStr = m[2];
+      const isAround = !repStr && /around/i.test(m[0]);
+      segments.push({ type: 'group', text: m[1], repeat: repStr ? parseInt(repStr, 10) : (isAround ? -1 : 1) });
+      last = m.index + m[0].length;
+    }
+    if (last < work.length) segments.push({ type: 'raw', text: work.slice(last) });
+
+    function parseAtoms(txt) {
+      const out = [];
+      const parts = txt.split(/[,;+]+/).map(s => s.trim()).filter(Boolean);
+      for (const p of parts) {
+        if (/^(?:sl\s*st|ss|ch\s*1|turn|join|blo|flo|back\s+loops?\s+only|front\s+loops?\s+only|and|then)$/i.test(p)) continue;
+
+        const aroundM = p.match(/^(?:(sc|hdc|dc|tr|inc3|inc|dec3|dec|sc2tog|invdec|bobble|bo|pc|shell|even|work\s+even)\s+around|around|even|work\s+even)$/i);
+        if (aroundM) {
+          const k = (aroundM[1] || defaultSt).toLowerCase();
+          if (k === 'even' || k.startsWith('work')) out.push({ kind: 'around', op: 'normal', st: defaultSt });
+          else if (k === 'inc') out.push({ kind: 'around', op: 'inc', st: defaultSt });
+          else if (k === 'inc3') out.push({ kind: 'around', op: 'inc3', st: defaultSt });
+          else if (k === 'dec' || k === 'sc2tog' || k === 'invdec') out.push({ kind: 'around', op: 'dec', st: defaultSt });
+          else if (k === 'dec3') out.push({ kind: 'around', op: 'dec3', st: defaultSt });
+          else if (k === 'bobble' || k === 'bo' || k === 'pc') out.push({ kind: 'around', op: 'bobble', st: defaultSt });
+          else if (k === 'shell') out.push({ kind: 'around', op: 'shell', st: 'dc' });
+          else out.push({ kind: 'around', op: 'normal', st: k });
+          continue;
+        }
+
+        const mrM = p.match(/^(?:mr|mc|magic\s*ring|ring)\s*(\d+)$/i);
+        if (mrM) { out.push({ kind: 'ops', op: 'normal', st: defaultSt, count: parseInt(mrM[1], 10), isMR: true }); continue; }
+        if (/^\d+$/.test(p)) { out.push({ kind: 'targetCount', count: parseInt(p, 10), st: defaultSt }); continue; }
+
+        const tokM = p.match(/^(\d+)?\s*(inc3|inc2|inc|dec3|dec|sc3tog|sc2tog|invdec|hdc2tog|dc2tog|tr2tog|bobble|bo|pc|shell|sh|sc|hdc|dc|tr|w|m)\s*(?:(?:x|\*|×)\s*(\d+)|(\d+))?$/i);
+        if (tokM) {
+          const n1 = tokM[1] ? parseInt(tokM[1], 10) : 1;
+          const n2 = tokM[3] ? parseInt(tokM[3], 10) : (tokM[4] ? parseInt(tokM[4], 10) : 1);
+          const count = n1 * n2;
+          const raw = tokM[2].toLowerCase();
+          if (raw === 'inc' || raw === 'inc2') out.push({ kind: 'ops', op: 'inc', st: defaultSt, count });
+          else if (raw === 'inc3' || raw === 'w') out.push({ kind: 'ops', op: 'inc3', st: defaultSt, count });
+          else if (raw === 'dec' || raw === 'sc2tog' || raw === 'invdec') out.push({ kind: 'ops', op: 'dec', st: defaultSt, count });
+          else if (raw === 'hdc2tog') out.push({ kind: 'ops', op: 'dec', st: 'hdc', count });
+          else if (raw === 'dc2tog') out.push({ kind: 'ops', op: 'dec', st: 'dc', count });
+          else if (raw === 'tr2tog') out.push({ kind: 'ops', op: 'dec', st: 'tr', count });
+          else if (raw === 'dec3' || raw === 'sc3tog' || raw === 'm') out.push({ kind: 'ops', op: 'dec3', st: defaultSt, count });
+          else if (raw === 'bobble' || raw === 'bo' || raw === 'pc') out.push({ kind: 'ops', op: 'bobble', st: defaultSt, count });
+          else if (raw === 'shell' || raw === 'sh') out.push({ kind: 'ops', op: 'shell', st: 'dc', count });
+          else out.push({ kind: 'ops', op: 'normal', st: raw, count });
+        }
+      }
+      return out;
+    }
+
+    for (const seg of segments) {
+      const atoms = parseAtoms(seg.text);
+      if (seg.type === 'raw') ops.push(...atoms);
+      else ops.push({ kind: 'group', atoms, repeat: seg.repeat });
+    }
+    return ops;
+  }
+
+  function makeDistributedOps(prevCount, targetCount, st) {
+    const out = [];
+    if (prevCount <= 0 || targetCount === prevCount) {
+      for (let i = 0; i < targetCount; i++) out.push({ op: 'normal', st, cin: 1, cout: 1 });
+      return out;
+    }
+    const diff = targetCount - prevCount;
+    if (diff > 0) {
+      const baseAdd = Math.floor(diff / prevCount), extra = diff % prevCount;
+      let acc = 0;
+      for (let p = 0; p < prevCount; p++) {
+        let add = baseAdd;
+        acc += extra;
+        if (acc >= prevCount) { acc -= prevCount; add += 1; }
+        if (add === 0) out.push({ op: 'normal', st, cin: 1, cout: 1 });
+        else if (add === 1) out.push({ op: 'inc', st, cin: 1, cout: 2 });
+        else out.push({ op: 'inc3', st, cin: 1, cout: 3 });
+      }
+      return out;
+    } else {
+      const decs = Math.min(Math.floor(prevCount / 2), -diff);
+      const normals = prevCount - decs * 2;
+      const totalOps = decs + normals;
+      let acc = 0;
+      for (let i = 0; i < totalOps; i++) {
+        acc += decs;
+        if (acc >= totalOps) { acc -= totalOps; out.push({ op: 'dec', st, cin: 2, cout: 1 }); }
+        else out.push({ op: 'normal', st, cin: 1, cout: 1 });
+      }
+      return out;
+    }
+  }
+
+  function parsePattern(text, defaultSt, uiFoundation, uiStraight) {
+    const lines = text.split(/\r?\n/);
+    let foundation = uiFoundation;
+    let ovalStraight = uiStraight;
+    let foundChainInText = false;
+    let activeColor = null;
+    const rounds = [];
+    const warnings = [];
+
+    for (let li = 0; li < lines.length; li++) {
+      let raw = lines[li].trim();
+      if (!raw || raw.startsWith('#') || raw.startsWith('//')) continue;
+      if (/^(?:stuff\b|fasten\s+off|finish\s+off|fo\b|weave\s+in|sew\s+closed|notes?:)/i.test(raw)) continue;
+
+      const colLine = raw.match(/^(?:color|colour|yarn|cc\d*|mc|change\s+to|switch\s+to|with)\s*[:=]?\s*(.+)$/i);
+      if (colLine) {
+        const resolved = resolveNamedColor(colLine[1]);
+        if (resolved) { activeColor = resolved; continue; }
+      }
+
+      let lineColor = activeColor;
+      const inlineCol = raw.match(/^\[([^\]]+)\]\s*(.+)$/);
+      if (inlineCol) {
+        const c = resolveNamedColor(inlineCol[1]);
+        if (c) { lineColor = c; raw = inlineCol[2].trim(); }
+      }
+
+      // Rounded-rectangle bag base directive: "rect 8" or "bag 8"
+      const rectLine = raw.match(/^(?:foundation\s*:\s*)?(?:rect|rectangle|bag)\s*[:=]?\s*(\d+)\s*$/i);
+      if (rectLine) {
+        foundation = 'rect';
+        ovalStraight = Math.max(2, parseInt(rectLine[1], 10));
+        foundChainInText = true;
+        continue;
+      }
+
+      // Oval chain directive: "ch 8" or "oval 5"
+      const chLine = raw.match(/^(?:foundation\s*:\s*)?(?:ch|chain)\s*(\d+)\s*$/i);
+      if (chLine) {
+        foundation = 'oval';
+        ovalStraight = Math.max(1, parseInt(chLine[1], 10) - 3);
+        foundChainInText = true;
+        continue;
+      }
+      const ovLine = raw.match(/^(?:oval|spine)\s*[:=]?\s*(\d+)\s*$/i);
+      if (ovLine) {
+        foundation = 'oval';
+        ovalStraight = Math.max(1, parseInt(ovLine[1], 10));
+        foundChainInText = true;
+        continue;
+      }
+
+      let repeatRounds = 1, body = raw;
+      const rangeM = raw.match(/^(?:r(?:nd|ow)?s?\s*)?(\d+)\s*(?:[-–—]|to)\s*(?:r(?:nd|ow)?\s*)?(\d+)\s*[:.]\s*(.+)$/i);
+      if (rangeM) {
+        repeatRounds = Math.max(1, Math.min(40, parseInt(rangeM[2], 10) - parseInt(rangeM[1], 10) + 1));
+        body = rangeM[3].trim();
+      } else {
+        const singleM = raw.match(/^(?:r(?:nd|ow)?\s*\d+|\d+)\s*[:.]\s*(.+)$/i);
+        if (singleM) body = singleM[1].trim();
+      }
+
+      const isBLO = /\b(?:blo|in\s+blo|back\s+loops?\s+only)\b/i.test(body);
+      const isFLO = /\b(?:flo|in\s+flo|front\s+loops?\s+only)\b/i.test(body);
+      body = body.replace(/\b(?:in\s+)?(?:blo|flo|back\s+loops?\s+only|front\s+loops?\s+only)\b/gi, '').trim();
+
+      const parsedAtoms = parseTokenList(body, defaultSt);
+      if (!parsedAtoms.length) { warnings.push(`Line ${li + 1}: couldn't parse "${raw}"`); continue; }
+
+      for (let rr = 0; rr < repeatRounds; rr++) {
+        if (rounds.length >= 62) break;
+        const prevCount = rounds.length ? rounds[rounds.length - 1].count : 0;
+        const expanded = [];
+
+        if (
+          parsedAtoms.length === 1 &&
+          (parsedAtoms[0].kind === 'targetCount' ||
+            (parsedAtoms[0].kind === 'ops' && parsedAtoms[0].op === 'normal' && !parsedAtoms[0].isMR))
+        ) {
+          const target = Math.max(3, parsedAtoms[0].count);
+          const st = parsedAtoms[0].st || defaultSt;
+          if (rounds.length === 0) {
+            for (let i = 0; i < target; i++) expanded.push({ op: 'normal', st, cin: 1, cout: 1 });
+          } else expanded.push(...makeDistributedOps(prevCount, target, st));
+        } else {
+          const expandAtom = (a) => {
+            if (a.kind === 'ops') {
+              const [cin, cout] = opInOut(a.op);
+              for (let k = 0; k < a.count; k++) expanded.push({ op: a.op, st: a.st, cin, cout });
+            } else if (a.kind === 'targetCount') {
+              for (let k = 0; k < a.count; k++) expanded.push({ op: 'normal', st: a.st, cin: 1, cout: 1 });
+            } else if (a.kind === 'around') {
+              const [cin, cout] = opInOut(a.op);
+              const n = prevCount > 0 ? Math.max(1, Math.floor(prevCount / cin)) : 6;
+              for (let k = 0; k < n; k++) expanded.push({ op: a.op, st: a.st, cin, cout });
+            } else if (a.kind === 'group') {
+              let gIn = 0;
+              for (const ga of a.atoms) {
+                if (ga.kind === 'ops') gIn += opInOut(ga.op)[0] * ga.count;
+                else if (ga.kind === 'targetCount') gIn += ga.count;
+              }
+              const rep = a.repeat === -1
+                ? (prevCount > 0 && gIn > 0 ? Math.max(1, Math.round(prevCount / gIn)) : 6)
+                : a.repeat;
+              for (let r = 0; r < rep; r++) for (const ga of a.atoms) expandAtom(ga);
+            }
+          };
+          for (const a of parsedAtoms) expandAtom(a);
+        }
+
+        let consumes = 0, produces = 0;
+        for (const e of expanded) { consumes += e.cin; produces += e.cout; }
+        if (produces < 3) {
+          warnings.push(`R${rounds.length + 1}: fewer than 3 stitches (${produces}), clamped to 3.`);
+          while (produces < 3) { expanded.push({ op: 'normal', st: defaultSt, cin: 1, cout: 1 }); consumes++; produces++; }
+        }
+
+        let mismatch = false;
+        if (rounds.length > 0 && consumes !== prevCount) {
+          mismatch = true;
+          if (rr === 0) warnings.push(`R${rounds.length + 1}: consumes ${consumes} sts, but R${rounds.length} has ${prevCount} sts.`);
+        }
+
+        const stitches = [];
+        for (const e of expanded) for (let k = 0; k < e.cout; k++) stitches.push({ op: e.op, st: e.st });
+
+        rounds.push({
+          index: rounds.length,
+          label: `R${rounds.length + 1}`,
+          ops: expanded, stitches, count: produces, consumes, mismatch,
+          blo: isBLO && rr === 0, flo: isFLO && rr === 0, color: lineColor, raw: body,
+        });
+      }
+    }
+
+    if (!rounds.length) {
+      const stitches = Array.from({ length: 6 }, () => ({ op: 'normal', st: defaultSt }));
+      rounds.push({ index: 0, label: 'R1', ops: stitches.map(s => ({ ...s, cin: 1, cout: 1 })), stitches, count: 6, consumes: 6, mismatch: false, blo: false, flo: false, color: null, raw: '6 sc' });
+    }
+
+    return {
+      foundation,
+      ovalStraight: (foundation === 'oval' || foundation === 'rect') ? ovalStraight : 0,
+      foundChainInText, rounds, warnings
+    };
+  }
+
+  function formatTransition(prevN, nextN, st, stagger, roundIdx) {
+    if (prevN <= 0) return `${nextN} ${st} in MR`;
+    const diff = nextN - prevN;
+    if (diff === 0) return `${nextN} ${st}`;
+    if (diff > 0) {
+      if (diff === prevN) return `${diff} inc`;
+      if (prevN % diff === 0) {
+        const between = prevN / diff - 1;
+        if (between === 0) return `${diff} inc`;
+        if (stagger && roundIdx % 2 === 1 && between >= 2 && diff >= 2) {
+          const a = Math.floor(between / 2), b = between - a;
+          return `${a === 1 ? st : `${a} ${st}`}, inc, (${between} ${st}, inc) x${diff - 1}, ${b === 1 ? st : `${b} ${st}`}`;
+        }
+        return `(${between === 1 ? st : `${between} ${st}`}, inc) x${diff}`;
+      }
+      const q = Math.floor((prevN - diff) / diff), rem = (prevN - diff) % diff;
+      if (q >= 1 && rem > 0) return `(${q + 1} ${st}, inc) x${rem}, (${q} ${st}, inc) x${diff - rem}`;
+      return `${nextN} ${st}`;
+    } else {
+      const decs = -diff;
+      if (decs * 2 === prevN) return `${decs} dec`;
+      if (prevN % decs === 0 && prevN >= decs * 2) {
+        const between = prevN / decs - 2;
+        if (between === 0) return `${decs} dec`;
+        if (stagger && roundIdx % 2 === 1 && between >= 2 && decs >= 2) {
+          const a = Math.floor(between / 2), b = between - a;
+          return `${a === 1 ? st : `${a} ${st}`}, dec, (${between} ${st}, dec) x${decs - 1}, ${b === 1 ? st : `${b} ${st}`}`;
+        }
+        return `(${between === 1 ? st : `${between} ${st}`}, dec) x${decs}`;
+      }
+      const normals = prevN - decs * 2;
+      if (normals > 0) {
+        const q = Math.floor(normals / decs), rem = normals % decs;
+        if (q >= 1 && rem > 0) return `(${q + 1} ${st}, dec) x${rem}, (${q} ${st}, dec) x${decs - rem}`;
+      }
+      return `${nextN} ${st}`;
+    }
+  }
+
+  // =========================================================================
+  // 4. SHAPE MATH BUILDERS (INCLUDING ROUNDED-RECTANGLE FLAT-BOTTOM BAGS!)
+  // =========================================================================
+  function generateBuilderPattern() {
+    const st = state.stitchType;
+    const flatRate = (2 * Math.PI * state.stitchH) / state.stitchW;
+    const mode = state.builderMode;
+    const lines = [];
+    let foundation = 'mr', straight = 0, note = '';
+
+    if (mode === 'circle') {
+      const ring = parseInt(el('bc-ring').value, 10);
+      const sync = el('bc-sync').checked;
+      const incPer = sync ? ring : parseInt(el('bc-inc').value, 10);
+      const rnds = parseInt(el('bc-rnds').value, 10);
+      const stagger = el('bc-stagger').checked;
+
+      el('bc-inc').disabled = sync;
+      if (sync) el('bc-inc').value = ring;
+      el('val-bc-ring').textContent = ring;
+      el('val-bc-inc').textContent = incPer;
+      el('val-bc-rnds').textContent = rnds;
+
+      let prev = 0;
+      for (let r = 0; r < rnds; r++) {
+        const cur = r === 0 ? ring : prev + incPer;
+        lines.push(`R${r + 1}: ${formatTransition(prev, cur, st, stagger, r)} (${cur})`);
+        prev = cur;
+      }
+
+      const diff = incPer - flatRate;
+      const verdict = Math.abs(diff) <= 0.6
+        ? 'Flat disc (matches 2π·h/w)'
+        : (diff < 0 ? `Cups upward into a cone/dish (${Math.abs(diff).toFixed(1)} fewer sts/rnd than flat)`
+                    : `Ruffles into hyperbolic waves (+${diff.toFixed(1)} extra sts/rnd beyond flat)`);
+      note = `For <strong>${st.toUpperCase()}</strong> at your gauge, a flat circle needs <strong>${flatRate.toFixed(1)} sts/round</strong>. Adding <strong>+${incPer}/round</strong> → ${verdict}.`;
+    } else if (mode === 'sphere') {
+      const method = el('bs-method').value;
+      const maxSts = parseInt(el('bs-max').value, 10);
+      const ring = parseInt(el('bs-ring').value, 10);
+      const evenRnds = parseInt(el('bs-even').value, 10);
+      const stagger = el('bs-stagger').checked;
+
+      el('bs-even-wrap').style.display = method === 'classic' ? 'flex' : 'none';
+      el('val-bs-max').textContent = maxSts;
+      el('val-bs-ring').textContent = ring;
+      el('val-bs-even').textContent = evenRnds;
+
+      const counts = [];
+      if (method === 'classic') {
+        for (let n = ring; n < maxSts; n += ring) counts.push(n);
+        counts.push(maxSts);
+        for (let k = 0; k < evenRnds; k++) counts.push(maxSts);
+        for (let n = maxSts - ring; n >= ring; n -= ring) counts.push(n);
+        note = `<strong>Classic Amigurumi Sphere:</strong> expands at +${ring}/rnd, works ${evenRnds} straight rounds, then decreases -${ring}/rnd. Raise <strong>Stuffing</strong> in Yarn &amp; Gauge to round out its flat poles!`;
+      } else if (method === 'ideal') {
+        const R = (maxSts * state.stitchW) / (2 * Math.PI);
+        const totalR = Math.max(9, Math.round((Math.PI * R) / state.stitchH));
+        for (let k = 1; k <= totalR; k++) {
+          const theta = (k / (totalR + 1)) * Math.PI;
+          let n = Math.round(maxSts * Math.sin(theta));
+          if (k === 1 || k === totalR) n = Math.max(4, Math.min(ring, n));
+          else if (n > ring) n = Math.max(ring, Math.round(n / 2) * 2);
+          counts.push(Math.max(4, Math.min(maxSts, n)));
+        }
+        note = `<strong>Ideal Math Sphere:</strong> uses <code>N(θ) = ${maxSts}·sin(θ)</code> across ${totalR} rounds. Growth tapers smoothly near the equator for a true sphere even unstuffed.`;
+      } else {
+        const R = (maxSts * state.stitchW) / (2 * Math.PI);
+        const botR = Math.max(3, Math.round((Math.PI * 0.44 * R) / state.stitchH));
+        const topR = Math.max(5, Math.round((Math.PI * 0.72 * R) / state.stitchH));
+        for (let k = 1; k <= botR; k++) counts.push(Math.max(ring, Math.round((maxSts * Math.sin((k / (botR + 0.5)) * (Math.PI / 2))) / 2) * 2));
+        counts.push(maxSts);
+        for (let k = 1; k <= topR; k++) counts.push(Math.max(ring, Math.round((maxSts * Math.cos((k / (topR + 0.6)) * Math.PI * 0.48)) / 2) * 2));
+        note = `<strong>Egg / Pear:</strong> broader hemisphere bottom tapering smoothly across ${topR} elongated crown rounds.`;
+      }
+
+      let prev = 0;
+      for (let i = 0; i < counts.length; i++) {
+        lines.push(`R${i + 1}: ${formatTransition(prev, counts[i], st, stagger, i)} (${counts[i]})`);
+        prev = counts[i];
+      }
+    } else if (mode === 'oval') {
+      const style = el('bo-style').value;
+      const isRect = style.startsWith('rect-');
+      const m = parseInt(el('bo-straight').value, 10);
+      const ends = parseInt(el('bo-ends').value, 10);
+      const grow = parseInt(el('bo-grow').value, 10);
+      const showWalls = style !== 'flat';
+      const showTaper = isRect || style === 'basket';
+
+      el('bo-ends-wrap').style.display = isRect ? 'none' : 'flex';
+      el('bo-walls-wrap').style.display = showWalls ? 'flex' : 'none';
+      el('bo-taper-wrap').style.display = showTaper ? 'flex' : 'none';
+
+      const wallCount = showWalls ? parseInt(el('bo-walls').value, 10) : 0;
+      const taperPer2 = showTaper ? parseInt(el('bo-taper').value, 10) : 0;
+
+      el('val-bo-straight').textContent = `${m} (ch ${m + 3})`;
+      el('val-bo-ends').textContent = `${ends} (${ends / 2} + ${ends / 2})`;
+      el('val-bo-grow').textContent = grow;
+      el('val-bo-walls').textContent = wallCount;
+      el('val-bo-taper').textContent = taperPer2 === 0 ? '0 (straight)' : (taperPer2 < 0 ? `${taperPer2} (taper inward)` : `+${taperPer2} (flare outward)`);
+
+      if (isRect) {
+        foundation = 'rect';
+        straight = m;
+        lines.push(`rect ${m}`);
+        let rNum = 1;
+        // R1: m sc, 3 sc, m sc, 3 sc -> 2m + 6
+        let curSts = 2 * m + 6;
+        lines.push(`R${rNum++}: ${m} ${st}, 3 ${st}, ${m} ${st}, 3 ${st} (${curSts})`);
+        // R2..grow: 4 corners x inc3 (+8/rnd!)
+        for (let g = 1; g < grow; g++) {
+          const longSide = m + (g - 1) * 2;
+          const shortSide = 1 + (g - 1) * 2;
+          const shortTok = shortSide === 1 ? st : `${shortSide} ${st}`;
+          curSts += 8;
+          lines.push(`R${rNum++}: ${longSide} ${st}, inc3, ${shortTok}, inc3, ${longSide} ${st}, inc3, ${shortTok}, inc3 (${curSts})`);
+        }
+        // BLO fold round + walls (with optional upward taper or outward flare!)
+        if (wallCount > 0) {
+          lines.push(`R${rNum++}: BLO ${curSts} ${st} (${curSts})`);
+          for (let w = 1; w < wallCount; w++) {
+            const shouldStep = taperPer2 !== 0 && (w % 2 === 0);
+            if (shouldStep) {
+              const nextSts = Math.max(16, curSts + taperPer2);
+              lines.push(`R${rNum++}: ${formatTransition(curSts, nextSts, st, false, rNum)} (${nextSts})`);
+              curSts = nextSts;
+            } else {
+              lines.push(`R${rNum++}: ${curSts} ${st} (${curSts})`);
+            }
+          }
+        }
+        note = `<strong>Rounded-Rectangle Bag Base:</strong> 4 corner <code>inc3</code> stitches add <strong>+8 sts/round</strong> so all 4 flat sides grow outward evenly, <code>BLO</code> folds the walls 90° up, and ${taperPer2 === 0 ? 'even rounds keep clean vertical walls' : taperPer2 < 0 ? `${taperPer2} sts every 2nd round taper smoothly upward` : `+${taperPer2} sts every 2nd round flare into a boat tote`}.`;
+      } else {
+        foundation = 'oval';
+        straight = m;
+        const halfEnd = ends / 2;
+        lines.push(`ch ${m + 3}`);
+        lines.push(`R1: ${m} ${st}, ${halfEnd} ${st}, ${m} ${st}, ${halfEnd} ${st} (${2 * m + ends})`);
+        let rNum = 2;
+        for (let g = 1; g < grow; g++) {
+          const endExpr = g === 1 ? `${halfEnd} inc` : `(${g - 1 === 1 ? st : `${g - 1} ${st}`}, inc) x${halfEnd}`;
+          lines.push(`R${rNum++}: ${m} ${st}, ${endExpr}, ${m} ${st}, ${endExpr} (${2 * m + ends * (g + 1)})`);
+        }
+        let curSts = 2 * m + ends * grow;
+        if (wallCount > 0) {
+          if (style === 'basket') {
+            lines.push(`R${rNum++}: BLO ${curSts} ${st} (${curSts})`);
+            for (let w = 1; w < wallCount; w++) {
+              if (taperPer2 !== 0 && (w % 2 === 0)) {
+                const nextSts = Math.max(14, curSts + taperPer2);
+                lines.push(`R${rNum++}: ${formatTransition(curSts, nextSts, st, false, rNum)} (${nextSts})`);
+                curSts = nextSts;
+              } else {
+                lines.push(`R${rNum++}: ${curSts} ${st} (${curSts})`);
+              }
+            }
+          } else {
+            if (wallCount === 1) lines.push(`R${rNum++}: ${curSts} ${st} (${curSts})`);
+            else { lines.push(`R${rNum}-${rNum + wallCount - 1}: ${curSts} ${st} (${curSts})`); rNum += wallCount; }
+          }
+        }
+        if (style === 'capsule') {
+          for (let g = grow - 1; g >= 1; g--) {
+            const endExpr = g === 1 ? `${halfEnd} dec` : `(${g - 1 === 1 ? st : `${g - 1} ${st}`}, dec) x${halfEnd}`;
+            lines.push(`R${rNum++}: ${m} ${st}, ${endExpr}, ${m} ${st}, ${endExpr} (${2 * m + ends * g})`);
+          }
+        }
+        note = `<strong>Oval Stadium Math:</strong> <code>P = 2·(${m}w) + 2πR</code>. Straight sides stay at ${m} sts each; all +${ends}/round increases land on the two semicircular ends.`;
+      }
+    } else if (mode === 'vessel') {
+      const style = el('bv-style').value;
+      const ring = parseInt(el('bv-ring').value, 10);
+      const base = parseInt(el('bv-base').value, 10);
+      const rimSts = parseInt(el('bv-rim').value, 10);
+      const walls = parseInt(el('bv-walls').value, 10);
+      const taper = parseInt(el('bv-taper').value, 10);
+      const stagger = el('bv-stagger').checked;
+
+      const isRoundBowl = style !== 'flat';
+      el('bv-base-wrap').style.display = isRoundBowl ? 'none' : 'flex';
+      el('bv-rim-wrap').style.display = isRoundBowl ? 'flex' : 'none';
+      el('bv-taper-wrap').style.display = isRoundBowl ? 'none' : 'flex';
+
+      el('val-bv-ring').textContent = ring;
+      el('val-bv-base').textContent = base;
+      el('val-bv-rim').textContent = rimSts;
+      el('lbl-bv-walls').innerHTML = isRoundBowl
+        ? `Extra Rim Rounds <strong id="val-bv-walls">${walls}</strong>`
+        : `Wall Height (rounds) <strong id="val-bv-walls">${walls}</strong>`;
+      el('val-bv-taper').textContent = taper === 0 ? '0 (straight)' : (taper > 0 ? `+${taper} (flared)` : `${taper} (tapered)`);
+
+      let prev = 0, rNum = 0;
+      if (!isRoundBowl) {
+        for (let b = 0; b < base; b++) {
+          const cur = (b + 1) * ring;
+          lines.push(`R${++rNum}: ${formatTransition(prev, cur, st, stagger, b)} (${cur})`);
+          prev = cur;
+        }
+        const wallRnds = Math.max(1, walls);
+        for (let w = 0; w < wallRnds; w++) {
+          const cur = Math.max(ring, prev + taper);
+          const bloTag = w === 0 ? 'BLO ' : '';
+          lines.push(`R${++rNum}: ${bloTag}${formatTransition(prev, cur, st, stagger, rNum)} (${cur})`);
+          prev = cur;
+        }
+        note = `<strong>Flat-Bottomed Bowl:</strong> ${base} flat base rounds to <strong>${base * ring} sts</strong>, 1 <code>BLO</code> corner fold round, then ${Math.max(0, wallRnds - 1)} wall rounds.`;
+      } else {
+        const R = (rimSts * state.stitchW) / (2 * Math.PI);
+        const hemiRnds = Math.max(4, Math.round((0.5 * Math.PI * R) / state.stitchH));
+        const counts = [];
+        for (let k = 1; k <= hemiRnds; k++) {
+          const theta = (k / hemiRnds) * (Math.PI * 0.5);
+          let n = Math.round(rimSts * Math.sin(theta));
+          if (k === 1) n = Math.max(4, Math.min(ring, n));
+          else if (k === hemiRnds) n = rimSts;
+          else n = Math.max(ring, Math.round(n / 2) * 2);
+          if (counts.length && n < counts[counts.length - 1]) n = counts[counts.length - 1];
+          counts.push(Math.min(rimSts, n));
+        }
+        const extraRim = style === 'deep-round' ? Math.max(2, walls) : walls;
+        for (let e = 0; e < extraRim; e++) counts.push(rimSts);
+        for (let i = 0; i < counts.length; i++) {
+          lines.push(`R${++rNum}: ${formatTransition(prev, counts[i], st, stagger, i)} (${counts[i]})`);
+          prev = counts[i];
+        }
+        note = `<strong>True Round Bowl (Hemisphere):</strong> uses <code>N(θ) = ${rimSts}·sin(θ)</code> across ${hemiRnds} smoothly curved rounds from pole to rim${extraRim > 0 ? ` + ${extraRim} straight rim rounds` : ''}.`;
+      }
+    }
+
+    el('builder-math-note').innerHTML = note;
+    state.foundation = foundation;
+    state.ovalStraight = straight;
+    state.patternText = lines.join('\n');
+    state.activePreset = '';
+    syncPatternUI();
+    recompute();
+  }
+
+  // =========================================================================
+  // 5. SMOOTH PARAMETRIC CROCHET GEOMETRY SOLVER (CIRCLE, OVAL & ROUNDED RECT)
+  // =========================================================================
+  // Unified contour evaluator for Circle (ax=ay=0), Oval (ay=0, ax=S), and Rounded Rectangle (ax, ay, rc)!
+  // u = 0 is ALWAYS rightmost midpoint (+ax/2 + rc, 0) and u in [0, 0.5] is EXACT y >= 0 half!
+  function contourPoint(u, ax, ay, rc, refAx = 0, refAy = 0, refRc = 0) {
+    u = ((u % 1) + 1) % 1;
+    const isSpine = rc < 1e-4 && ay < 1e-4;
+    const eAx = isSpine ? refAx : ax;
+    const eAy = isSpine ? refAy : ay;
+    const eRc = isSpine ? Math.max(1e-4, refRc) : Math.max(1e-4, rc);
+
+    const hAy = eAy * 0.5;
+    const qArc = 0.5 * Math.PI * eRc;
+    const P = 2 * eAx + 2 * eAy + 2 * Math.PI * eRc;
+    const s = u * P;
+
+    const uAx = isSpine ? ax : ax;
+    const uAy = isSpine ? 0 : ay;
+    const uRc = isSpine ? 0 : rc;
+    const uhAy = uAy * 0.5;
+
+    // 6 CCW segments starting at (+ax/2 + rc, 0):
+    // 1) right upper straight: [0, hAy]
+    // 2) top-right quarter arc: [hAy, hAy + qArc]
+    // 3) top straight: [hAy + qArc, hAy + qArc + eAx]
+    // 4) top-left quarter arc: [hAy + qArc + eAx, hAy + 2*qArc + eAx]
+    // 5) left straight (top->bottom): [hAy + 2*qArc + eAx, 3*hAy + 2*qArc + eAx]
+    // 6) bottom-left quarter arc, bottom straight, bottom-right quarter arc, right lower straight
+    let d = s;
+    if (d < hAy) {
+      const f = hAy > 1e-6 ? d / hAy : 0;
+      return [uAx * 0.5 + uRc, f * uhAy];
+    }
+    d -= hAy;
+    if (d < qArc) {
+      const a = (d / qArc) * (Math.PI * 0.5);
+      return [uAx * 0.5 + uRc * Math.cos(a), uhAy + uRc * Math.sin(a)];
+    }
+    d -= qArc;
+    if (d < eAx) {
+      const f = eAx > 1e-6 ? d / eAx : 0;
+      return [uAx * 0.5 - f * uAx, uhAy + uRc];
+    }
+    d -= eAx;
+    if (d < qArc) {
+      const a = Math.PI * 0.5 + (d / qArc) * (Math.PI * 0.5);
+      return [-uAx * 0.5 + uRc * Math.cos(a), uhAy + uRc * Math.sin(a)];
+    }
+    d -= qArc;
+    if (d < eAy) {
+      const f = eAy > 1e-6 ? d / eAy : 0;
+      return [-uAx * 0.5 - uRc, uhAy - f * uAy];
+    }
+    d -= eAy;
+    if (d < qArc) {
+      const a = Math.PI + (d / qArc) * (Math.PI * 0.5);
+      return [-uAx * 0.5 + uRc * Math.cos(a), -uhAy + uRc * Math.sin(a)];
+    }
+    d -= qArc;
+    if (d < eAx) {
+      const f = eAx > 1e-6 ? d / eAx : 0;
+      return [-uAx * 0.5 + f * uAx, -uhAy - uRc];
+    }
+    d -= eAx;
+    if (d < qArc) {
+      const a = 1.5 * Math.PI + (d / qArc) * (Math.PI * 0.5);
+      return [uAx * 0.5 + uRc * Math.cos(a), -uhAy + uRc * Math.sin(a)];
+    }
+    d -= qArc;
+    const f = hAy > 1e-6 ? Math.min(1, d / hAy) : 1;
+    return [uAx * 0.5 + uRc, -uhAy + f * uhAy];
+  }
+
+  function rotVec(v, k, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    const dot = v[0]*k[0] + v[1]*k[1] + v[2]*k[2];
+    const cx = k[1]*v[2] - k[2]*v[1], cy = k[2]*v[0] - k[0]*v[2], cz = k[0]*v[1] - k[1]*v[0];
+    return [
+      v[0]*c + cx*s + k[0]*dot*(1 - c),
+      v[1]*c + cy*s + k[1]*dot*(1 - c),
+      v[2]*c + cz*s + k[2]*dot*(1 - c),
+    ];
+  }
+
+  function catmull(p0, p1, p2, p3, t) {
+    const t2 = t * t, t3 = t2 * t;
+    return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+  }
+
+  function solveCrochetModel(parsed) {
+    const w = state.stitchW;
+    const defaultH = state.stitchH;
+    const t = state.thickness;
+    const rounds = parsed.rounds;
+    const Rcount = rounds.length;
+    const isOval = parsed.foundation === 'oval' && parsed.ovalStraight > 0;
+    const isRect = parsed.foundation === 'rect' && parsed.ovalStraight > 0;
+    const hasSpine = isOval || isRect;
+    const baseS = hasSpine ? parsed.ovalStraight * w : 0;
+    const baseRatio = STITCH_INFO[state.stitchType].ratio;
+
+    const stitchH = (st) => {
+      if (!st || st === state.stitchType) return defaultH;
+      const info = STITCH_INFO[st];
+      return info ? defaultH * (info.ratio / baseRatio) : defaultH;
+    };
+
+    // 1. Per-round metadata
+    const roundMeta = [];
+    let totalStitches = 0, totalYarnMm = 0;
+    let prevPolyK = 0, prevPolyPhase = 0, stackedStreak = 0;
+
+    for (let r = 0; r < Rcount; r++) {
+      const rnd = rounds[r], N = rnd.count;
+      totalStitches += N;
+      let hSum = 0, stIdx = 0;
+      const incAngles = [];
+      for (const e of rnd.ops) {
+        const h = stitchH(e.st);
+        const ym = (STITCH_INFO[e.st] || STITCH_INFO.sc).yarnMul;
+        const perStYarn = (ym[0] * w + ym[1] * h + ym[2] * t) * (e.op === 'bobble' ? 2.4 : 1);
+        if (e.op === 'inc' || e.op === 'inc3') incAngles.push(((stIdx + e.cout * 0.5) / N) * Math.PI * 2);
+        for (let k = 0; k < e.cout; k++) { hSum += h; totalYarnMm += perStYarn; stIdx++; }
+      }
+      const avgH = hSum / N;
+
+      let polyK = 0, polyPhase = 0, polyAmp = 0;
+      if (!hasSpine && incAngles.length >= 3 && incAngles.length <= 8 && r >= 2) {
+        const K = incAngles.length;
+        let rx = 0, ry = 0;
+        for (const a of incAngles) { rx += Math.cos(K * a); ry += Math.sin(K * a); }
+        if (Math.hypot(rx, ry) / K > 0.85) {
+          const ph = Math.atan2(ry, rx) / K;
+          if (K === prevPolyK && Math.abs(Math.sin(K * (ph - prevPolyPhase) * 0.5)) < 0.25) stackedStreak++;
+          else stackedStreak = 1;
+          prevPolyK = K; prevPolyPhase = ph;
+          if (stackedStreak >= 2) { polyK = K; polyPhase = ph; polyAmp = Math.min(0.052, 0.014 * stackedStreak); }
+        } else stackedStreak = 0;
+      } else stackedStreak = 0;
+
+      let asymX = 0, asymY = 0;
+      for (let j = 0; j < N; j++) {
+        const dh = stitchH(rnd.stitches[j].st) - avgH;
+        if (Math.abs(dh) > 0.02) {
+          const ang = ((j + 0.5) / N) * Math.PI * 2;
+          asymX += dh * Math.cos(ang); asymY += dh * Math.sin(ang);
+        }
+      }
+      roundMeta.push({ N, avgH, polyK, polyPhase, polyAmp, asymX: (2 / N) * asymX, asymY: (2 / N) * asymY });
+    }
+
+    // 2. Solve meridional profile: (profAx, profAy, profRc, profZ, profRuffle)
+    // Note: for circles, ax=0, ay=0, rc=R. For ovals, ax=S, ay=0, rc=R. For rounded rects, ax, ay, rc!
+    const profAx = new Float64Array(Rcount + 1);
+    const profAy = new Float64Array(Rcount + 1);
+    const profRc = new Float64Array(Rcount + 1);
+    const profZ = new Float64Array(Rcount + 1);
+    const profRuffle = new Float64Array(Rcount + 1);
+    const profTargetR = new Float64Array(Rcount + 1);
+    const profStepH = new Float64Array(Rcount + 1);
+    const behaviors = [];
+    const sharpCorner = new Uint8Array(Rcount + 2);
+
+    profAx[0] = baseS; profAy[0] = 0; profRc[0] = 0; profZ[0] = 0; profTargetR[0] = 0;
+    let anyRuffle = false, ruffleWaveK = 5;
+
+    // Track rounded-rectangle bag wall transition
+    let rectInWalls = false;
+    let rectWallCount = 0;
+    let rectAspect = 1.8; // ax / ay ratio frozen at base->wall transition
+    let prevHalfSpan = 0; // average half-span (W + D)/4 for rect slant calculation
+
+    for (let r = 0; r < Rcount; r++) {
+      const { N, avgH } = roundMeta[r];
+      const i = r + 1;
+      profStepH[i] = avgH;
+      const perim = N * w;
+
+      if (isRect) {
+        // Check whether this round transitions from flat +8 base into bag walls!
+        const dN = r === 0 ? N : (N - rounds[r - 1].count);
+        if (r > 0 && (rounds[r].blo || dN <= 5)) {
+          if (!rectInWalls) {
+            rectInWalls = true;
+            sharpCorner[i - 1] = 1;
+            const prevAx = Math.max(w, profAx[i - 1]);
+            const prevAy = Math.max(w * 0.5, profAy[i - 1]);
+            rectAspect = prevAx / prevAy;
+          }
+          rectWallCount++;
+        }
+
+        let ax, ay, rc, halfSpan, behavior;
+        if (!rectInWalls) {
+          // Flat rounded-rectangle base growing outward on all 4 sides (+8/rnd!)
+          rc = Math.min(0.95 * w, Math.max(0.45 * w, (perim - 2 * baseS) / (2 * Math.PI)));
+          const diff = Math.max(0, baseS - w); // ax - ay stays constant as all 4 sides grow equally!
+          ay = Math.max(0, (perim - 2 * diff - 2 * Math.PI * rc) / 4);
+          ax = Math.max(0, (perim - 2 * ay - 2 * Math.PI * rc) / 2);
+          halfSpan = (ax + ay) * 0.25 + rc;
+          profAx[i] = ax; profAy[i] = ay; profRc[i] = rc;
+          profTargetR[i] = halfSpan;
+          profZ[i] = 0;
+          behavior = 'flat';
+        } else {
+          // Bag wall round (vertical, tapering inward, or flaring outward!)
+          // Gently soften corner radius slightly as bag rises higher for a supple woven bag feel
+          rc = Math.min(1.55 * w, 0.95 * w + rectWallCount * 0.055 * w);
+          const straightBudget = Math.max(0, perim - 2 * Math.PI * rc);
+          // Maintain rounded-rectangle aspect ratio as perimeter tapers or flares
+          ay = straightBudget / (2 * (1 + rectAspect));
+          ax = straightBudget / 2 - ay;
+          if (ay < 0.2 * w) {
+            // Very narrow opening: gently round toward oval
+            rc = Math.min(rc, perim / (2 * Math.PI));
+            ay = 0;
+            ax = Math.max(0, (perim - 2 * Math.PI * rc) / 2);
+          }
+          halfSpan = (ax + ay) * 0.25 + rc;
+          const dR = halfSpan - prevHalfSpan;
+          const clampedDR = Math.max(-avgH * 0.95, Math.min(avgH * 0.95, dR));
+          const dz = Math.sqrt(Math.max(0, avgH * avgH - clampedDR * clampedDR));
+          profAx[i] = ax; profAy[i] = ay; profRc[i] = rc;
+          profTargetR[i] = halfSpan;
+          profZ[i] = profZ[i - 1] + dz;
+          if (Math.abs(dN) === 0) behavior = 'wall';
+          else if (dN < 0) behavior = 'close';
+          else behavior = 'cup';
+        }
+        prevHalfSpan = halfSpan;
+        behaviors.push(behavior);
+        if (rounds[r].blo) sharpCorner[i - 1] = 1;
+        continue;
+      }
+
+      // Circle & Oval geometry
+      let Sr = isOval ? baseS : 0;
+      if (isOval && perim < 2 * Sr + 2 * Math.PI * 0.25 * w) {
+        Sr = Math.max(0, (perim - 2 * Math.PI * 0.25 * w) / 2);
+      }
+      profAx[i] = Sr;
+      profAy[i] = 0;
+
+      const targetR = Math.max(0.22 * w, (perim - 2 * Sr) / (2 * Math.PI));
+      profTargetR[i] = targetR;
+
+      const prevR = profRc[i - 1], prevZ = profZ[i - 1];
+      const dR = targetR - prevR;
+      let behavior = 'flat';
+
+      if (r === 0) {
+        if (targetR <= avgH * 0.96) {
+          profRc[i] = targetR;
+          profZ[i] = Math.sqrt(Math.max(0, avgH * avgH - targetR * targetR));
+          behavior = targetR < avgH * 0.88 ? 'cup' : 'flat';
+        } else if (targetR > avgH * 1.05) {
+          profRc[i] = avgH;
+          profZ[i] = 0;
+          const ratio = perim / (2 * Sr + 2 * Math.PI * profRc[i]);
+          ruffleWaveK = Math.max(4, Math.min(6, Math.round(N / 2)));
+          profRuffle[i] = (profRc[i] / ruffleWaveK) * Math.sqrt(Math.max(0, 2 * (ratio * ratio - 1)));
+          anyRuffle = true;
+          behavior = 'ruffle';
+        } else {
+          profRc[i] = targetR; profZ[i] = 0; behavior = 'flat';
+        }
+      } else {
+        if (dR > avgH * 1.04) {
+          profRc[i] = prevR + avgH;
+          profZ[i] = prevZ;
+          const perimEff = 2 * Sr + 2 * Math.PI * profRc[i];
+          const ratio = perim / perimEff;
+          const amp = (profRc[i] / ruffleWaveK) * Math.sqrt(Math.max(0, 2 * (ratio * ratio - 1)));
+          profRuffle[i] = Math.max(profRuffle[i - 1] * 1.06, Math.min(amp, avgH * (r + 1) * 0.55));
+          anyRuffle = true;
+          behavior = 'ruffle';
+        } else if (dR < -avgH * 1.04) {
+          profRc[i] = Math.max(0.22 * w, prevR - avgH * 0.94);
+          profZ[i] = prevZ + avgH * 0.34;
+          profRuffle[i] = profRuffle[i - 1] * 0.6;
+          behavior = 'close';
+        } else if (dR >= avgH * 0.955 && prevZ < avgH * 0.2) {
+          profRc[i] = targetR; profZ[i] = prevZ;
+          profRuffle[i] = profRuffle[i - 1] * 0.7;
+          behavior = 'flat';
+        } else {
+          profRc[i] = targetR;
+          const dz = Math.sqrt(Math.max(0, avgH * avgH - dR * dR));
+          profZ[i] = prevZ + dz;
+          profRuffle[i] = profRuffle[i - 1] * 0.7;
+          if (Math.abs(dR) < avgH * 0.16) behavior = 'wall';
+          else if (dR < 0) behavior = 'close';
+          else if (dR > avgH * 0.92) behavior = 'flat';
+          else behavior = 'cup';
+        }
+      }
+      behaviors.push(behavior);
+
+      if (rounds[r].blo) sharpCorner[i - 1] = 1;
+      if (r > 0) {
+        const dPrev = r === 1 ? rounds[0].count : (rounds[r - 1].count - rounds[r - 2].count);
+        const dCur = rounds[r].count - rounds[r - 1].count;
+        if (Math.abs(dCur - dPrev) >= 5 && (behaviors[r - 1] === 'flat' || behavior === 'wall')) {
+          sharpCorner[i - 1] = 1;
+        }
+      }
+    }
+
+    const lastBehavior = behaviors[Rcount - 1];
+    const lastCount = rounds[Rcount - 1].count;
+    const isClosedTop = !isRect && state.closeTop && Rcount >= 5 && lastBehavior === 'close' &&
+      (isOval ? (lastCount <= 2 * parsed.ovalStraight + 8) : (lastCount <= 10));
+
+    // Build working profile array
+    const PCount = isClosedTop ? (Rcount + 2) : (Rcount + 1);
+    const pAx = new Float64Array(PCount);
+    const pAy = new Float64Array(PCount);
+    const pR = new Float64Array(PCount);
+    const pZ = new Float64Array(PCount);
+    const pRuf = new Float64Array(PCount);
+    const pH = new Float64Array(PCount);
+    const pTgtR = new Float64Array(PCount);
+    for (let i = 0; i <= Rcount; i++) {
+      pAx[i] = profAx[i]; pAy[i] = profAy[i]; pR[i] = profRc[i];
+      pZ[i] = profZ[i]; pRuf[i] = profRuffle[i]; pH[i] = profStepH[i]; pTgtR[i] = profTargetR[i];
+    }
+    if (isClosedTop) {
+      pAx[Rcount + 1] = profAx[Rcount]; pAy[Rcount + 1] = 0; pR[Rcount + 1] = 0;
+      pZ[Rcount + 1] = profZ[Rcount] + 0.08 * defaultH;
+      pH[Rcount + 1] = Math.max(profRc[Rcount] * 1.02, defaultH * 0.85);
+      pTgtR[Rcount + 1] = 0;
+    }
+
+    // 3. Natural Meridional Yarn Curvature + Stuffing Relaxation (for circles & ovals; keep flat-bottom rect bags crisp!)
+    const hasGradualCurve = !isRect && !anyRuffle && (behaviors.includes('cup') || (isClosedTop && !sharpCorner.slice(1, Rcount).some(Boolean)));
+    const has3DDepth = behaviors.some(b => b === 'close' || b === 'wall' || b === 'cup');
+    const stuffAmt = !isRect ? (state.stuffing / 100) * (has3DDepth && !anyRuffle ? 1 : 0) : 0;
+    const baseElastic = hasGradualCurve ? 0.36 : 0.0;
+    const effCurve = Math.max(baseElastic, stuffAmt);
+
+    if (effCurve > 0.001 && has3DDepth && !anyRuffle && !isRect) {
+      const stretchH = 1 + stuffAmt * 0.11 + (baseElastic > 0 ? 0.03 : 0);
+      const stretchR = 1 + stuffAmt * 0.05;
+      const iters = 52;
+      for (let it = 0; it < iters; it++) {
+        for (let i = 0; i < PCount; i++) {
+          let tr, tz;
+          if (i === 0) { tr = pR[1] - pR[0]; tz = pZ[1] - pZ[0]; }
+          else if (i === PCount - 1) { tr = pR[i] - pR[i - 1]; tz = pZ[i] - pZ[i - 1]; }
+          else { tr = pR[i + 1] - pR[i - 1]; tz = pZ[i + 1] - pZ[i - 1]; }
+          const len = Math.hypot(tr, tz) || 1;
+          const nr = tz / len, nz = -tr / len;
+          const isPole = (i === 0) || (isClosedTop && i === PCount - 1);
+          const pressure = (stuffAmt * 0.034 + baseElastic * 0.020) * w;
+          if (!isPole) {
+            pR[i] = Math.max(0.18 * w, pR[i] + nr * pressure);
+            pZ[i] += nz * pressure;
+          }
+          if (i > 0 && i < PCount - 1 && !sharpCorner[i]) {
+            const smooth = Math.max(stuffAmt * 0.25, baseElastic * 0.30);
+            pR[i] += (0.5 * (pR[i - 1] + pR[i + 1]) - pR[i]) * smooth;
+            pZ[i] += (0.5 * (pZ[i - 1] + pZ[i + 1]) - pZ[i]) * smooth;
+          }
+        }
+        for (let sub = 0; sub < 8; sub++) {
+          for (let i = 1; i < PCount; i++) {
+            const dr = pR[i] - pR[i - 1], dz = pZ[i] - pZ[i - 1];
+            const d = Math.hypot(dr, dz) || 1e-6, rest = pH[i] * stretchH;
+            const corr = (d - rest) / d;
+            const w0 = (i - 1 === 0) ? 0.35 : 0.5;
+            const w1 = (isClosedTop && i === PCount - 1) ? 0.35 : 0.5;
+            const sumW = w0 + w1;
+            if (i - 1 > 0) pR[i - 1] += dr * corr * (w0 / sumW);
+            pZ[i - 1] += dz * corr * (w0 / sumW);
+            if (!(isClosedTop && i === PCount - 1)) pR[i] -= dr * corr * (w1 / sumW);
+            pZ[i] -= dz * corr * (w1 / sumW);
+          }
+        }
+        if (isClosedTop && PCount >= 4) pZ[PCount - 1] = pZ[PCount - 2] + Math.max(0, pZ[PCount - 2] - pZ[PCount - 3]) * 0.32;
+        if (hasGradualCurve && PCount >= 4 && !sharpCorner[1]) pZ[0] = pZ[1] - Math.max(0, pZ[2] - pZ[1]) * 0.32;
+        for (let i = 1; i < PCount; i++) {
+          if (isClosedTop && i === PCount - 1) continue;
+          pR[i] += (pTgtR[i] * stretchR - pR[i]) * 0.24;
+        }
+      }
+      if (isClosedTop && PCount >= 4) pZ[PCount - 1] = pZ[PCount - 2] + Math.max(0, pZ[PCount - 2] - pZ[PCount - 3]) * 0.28;
+      if (hasGradualCurve && PCount >= 4 && !sharpCorner[1]) pZ[0] = pZ[1] - Math.max(0, pZ[2] - pZ[1]) * 0.28;
+      const z0 = pZ[0];
+      for (let i = 0; i < PCount; i++) pZ[i] -= z0;
+    }
+
+    // 4. Moving 3D frames per ring (handles curved bends)
+    const frames = [];
+    let curOrigin = [0, 0, 0], curX = [1, 0, 0], curY = [0, 1, 0], curZ = [0, 0, 1];
+    frames.push({ origin: [...curOrigin], X: [...curX], Y: [...curY], Z: [...curZ] });
+    let isCurved = false;
+    for (let i = 1; i < PCount; i++) {
+      const dz = pZ[i] - pZ[i - 1];
+      const meta = i <= Rcount ? roundMeta[i - 1] : null;
+      const asymMag = meta ? Math.hypot(meta.asymX, meta.asymY) : 0;
+      if (asymMag > 0.08 && pR[i] > 0.1 && !isRect) {
+        isCurved = true;
+        curOrigin[0] += curZ[0] * dz * 0.5; curOrigin[1] += curZ[1] * dz * 0.5; curOrigin[2] += curZ[2] * dz * 0.5;
+        const tilt = Math.atan2(asymMag * 1.15, pR[i]);
+        const lx = -meta.asymY / asymMag, ly = meta.asymX / asymMag;
+        const axis = [curX[0] * lx + curY[0] * ly, curX[1] * lx + curY[1] * ly, curX[2] * lx + curY[2] * ly];
+        curX = rotVec(curX, axis, -tilt); curY = rotVec(curY, axis, -tilt); curZ = rotVec(curZ, axis, -tilt);
+        curOrigin[0] += curZ[0] * dz * 0.5; curOrigin[1] += curZ[1] * dz * 0.5; curOrigin[2] += curZ[2] * dz * 0.5;
+      } else {
+        curOrigin[0] += curZ[0] * dz; curOrigin[1] += curZ[1] * dz; curOrigin[2] += curZ[2] * dz;
+      }
+      frames.push({ origin: [...curOrigin], X: [...curX], Y: [...curY], Z: [...curZ] });
+    }
+
+    // 5. Subdivided high-res parametric surface grid
+    const SUB = 3;
+    const SCount = (PCount - 1) * SUB + 1;
+    const SEG = state.cutaway ? 56 : 112;
+    const uMax = state.cutaway ? 0.5 : 1.0;
+
+    const midPts = new Float32Array(SCount * (SEG + 1) * 3);
+    const surfNorms = new Float32Array(SCount * (SEG + 1) * 3);
+    const ringRoundF = new Float32Array(SCount);
+    const ringRadius = new Float32Array(SCount);
+    const ringSpine = new Float32Array(SCount);
+    const gIdx = (ri, s) => (ri * (SEG + 1) + s) * 3;
+
+    const lerpNorm = (a, b, f) => {
+      const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, z = a[2] + (b[2] - a[2]) * f;
+      const l = Math.hypot(x, y, z) || 1;
+      return [x / l, y / l, z / l];
+    };
+
+    for (let i = 0; i < PCount; i++) {
+      const subMax = i < PCount - 1 ? SUB : 1;
+      for (let sb = 0; sb < subMax; sb++) {
+        const ri = i * SUB + sb, frac = sb / SUB;
+        const i0 = Math.max(0, i - 1), i1 = i, i2 = Math.min(PCount - 1, i + 1), i3 = Math.min(PCount - 1, i + 2);
+        const linearSeg = sharpCorner[i1] || sharpCorner[i2] || anyRuffle || isRect;
+
+        const Ax = sb === 0 ? pAx[i1] : (pAx[i1] + (pAx[i2] - pAx[i1]) * frac);
+        const Ay = sb === 0 ? pAy[i1] : (pAy[i1] + (pAy[i2] - pAy[i1]) * frac);
+        const Rc = sb === 0 ? pR[i1] : (linearSeg ? pR[i1] + (pR[i2] - pR[i1]) * frac : Math.max(0, catmull(pR[i0], pR[i1], pR[i2], pR[i3], frac)));
+        const ruf = sb === 0 ? pRuf[i1] : (pRuf[i1] + (pRuf[i2] - pRuf[i1]) * frac);
+
+        const f1 = frames[i1], f2 = frames[i2], f0 = frames[i0], f3 = frames[i3];
+        const orig = sb === 0 ? f1.origin : (linearSeg ? [
+          f1.origin[0] + (f2.origin[0] - f1.origin[0]) * frac,
+          f1.origin[1] + (f2.origin[1] - f1.origin[1]) * frac,
+          f1.origin[2] + (f2.origin[2] - f1.origin[2]) * frac,
+        ] : [
+          catmull(f0.origin[0], f1.origin[0], f2.origin[0], f3.origin[0], frac),
+          catmull(f0.origin[1], f1.origin[1], f2.origin[1], f3.origin[1], frac),
+          catmull(f0.origin[2], f1.origin[2], f2.origin[2], f3.origin[2], frac),
+        ]);
+        const fX = sb === 0 ? f1.X : lerpNorm(f1.X, f2.X, frac);
+        const fY = sb === 0 ? f1.Y : lerpNorm(f1.Y, f2.Y, frac);
+        const fZ = sb === 0 ? f1.Z : lerpNorm(f1.Z, f2.Z, frac);
+
+        ringRoundF[ri] = Math.min(Rcount - 0.001, i + frac);
+        ringRadius[ri] = Rc;
+        ringSpine[ri] = Ax + Ay;
+
+        const rIdxMeta = Math.min(Rcount - 1, Math.max(0, i));
+        const meta = roundMeta[rIdxMeta];
+        const polyK = meta ? meta.polyK : 0, polyPh = meta ? meta.polyPhase : 0, polyAmp = meta ? meta.polyAmp : 0;
+
+        const refI = i === 0 ? 1 : Rcount;
+        const refAx = pAx[refI] || baseS, refAy = pAy[refI] || 0, refRc = pR[refI] || defaultH;
+
+        for (let s = 0; s <= SEG; s++) {
+          const u = (s / SEG) * uMax;
+          let localRc = Rc;
+          if (polyAmp > 0 && Rc > 0.1 && !hasSpine) localRc = Rc * (1 + polyAmp * Math.cos(polyK * (u * Math.PI * 2 - polyPh)));
+          const [px, py] = contourPoint(u, Ax, Ay, localRc, refAx, refAy, refRc);
+          let pz = 0;
+          if (ruf > 0.001) {
+            const ang = u * Math.PI * 2;
+            pz = ruf * (0.82 * Math.sin(ruffleWaveK * ang) + 0.18 * Math.sin(ruffleWaveK * 2 * ang + 0.7));
+          }
+          const idx = gIdx(ri, s);
+          midPts[idx]     = orig[0] + fX[0] * px + fY[0] * py + fZ[0] * pz;
+          midPts[idx + 1] = orig[1] + fX[1] * px + fY[1] * py + fZ[1] * pz;
+          midPts[idx + 2] = orig[2] + fX[2] * px + fY[2] * py + fZ[2] * pz;
+        }
+      }
+    }
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let k = 0; k < midPts.length; k += 3) {
+      const x = midPts[k], y = midPts[k + 1], z = midPts[k + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    if (state.cutaway) minY = -maxY;
+    const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+    for (let k = 0; k < midPts.length; k += 3) { midPts[k] -= cx; midPts[k + 1] -= cy; midPts[k + 2] -= cz; }
+
+    for (let ri = 0; ri < SCount; ri++) {
+      for (let s = 0; s <= SEG; s++) {
+        const idx = gIdx(ri, s);
+        if (ri === 0) {
+          surfNorms[idx] = -frames[0].Z[0]; surfNorms[idx + 1] = -frames[0].Z[1]; surfNorms[idx + 2] = -frames[0].Z[2];
+          continue;
+        }
+        if (isClosedTop && ri === SCount - 1) {
+          const lf = frames[PCount - 1];
+          surfNorms[idx] = lf.Z[0]; surfNorms[idx + 1] = lf.Z[1]; surfNorms[idx + 2] = lf.Z[2];
+          continue;
+        }
+        const sPrev = s > 0 ? s - 1 : (state.cutaway ? 0 : SEG - 1);
+        const sNext = s < SEG ? s + 1 : (state.cutaway ? SEG : 1);
+        const rPrev = Math.max(0, ri - 1), rNext = Math.min(SCount - 1, ri + 1);
+        const a = gIdx(ri, sPrev), b = gIdx(ri, sNext);
+        const tx = midPts[b] - midPts[a], ty = midPts[b + 1] - midPts[a + 1], tz = midPts[b + 2] - midPts[a + 2];
+        const c = gIdx(rPrev, s), d = gIdx(rNext, s);
+        const mx = midPts[d] - midPts[c], my = midPts[d + 1] - midPts[c + 1], mz = midPts[d + 2] - midPts[c + 2];
+        let nx = ty * mz - tz * my, ny = tz * mx - tx * mz, nz = tx * my - ty * mx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        surfNorms[idx] = nx / len; surfNorms[idx + 1] = ny / len; surfNorms[idx + 2] = nz / len;
+      }
+    }
+
+    const crossProfile = [];
+    for (let i = 0; i < PCount; i++) {
+      const ri = i * SUB;
+      const rIdx = gIdx(ri, 0), lIdx = gIdx(ri, state.cutaway ? SEG : Math.floor(SEG / 2));
+      crossProfile.push({
+        i, round: i - 1,
+        rx: midPts[rIdx], rz: midPts[rIdx + 2],
+        lx: midPts[lIdx], lz: midPts[lIdx + 2],
+        count: (i >= 1 && i <= Rcount) ? rounds[i - 1].count : 0,
+      });
+    }
+
+    const roundStats = [];
+    for (let r = 0; r < Rcount; r++) {
+      const i = r + 1;
+      roundStats.push({
+        round: r + 1, count: rounds[r].count,
+        delta: r === 0 ? rounds[0].count : rounds[r].count - rounds[r - 1].count,
+        spanMm: pAx[i] + 2 * pR[i] + t,
+        behavior: behaviors[r], blo: rounds[r].blo, color: rounds[r].color, mismatch: rounds[r].mismatch
+      });
+    }
+
+    const outerW = (maxX - minX) + t, outerD = (maxY - minY) + t, outerH = (maxZ - minZ) + t;
+    const hasClose = behaviors.some(b => b === 'close');
+    const hasWall = behaviors.some(b => b === 'wall');
+    const hasCup = behaviors.some(b => b === 'cup');
+
+    let shapeName = isRect ? 'Flat Rounded Rectangle' : (isOval ? 'Flat Oval' : 'Flat Circle');
+    let shapeColor = 'var(--s-green)';
+    if (anyRuffle) { shapeName = isOval ? 'Ruffled Oval' : 'Hyperbolic Ruffle'; shapeColor = 'var(--s-amber)'; }
+    else if (isCurved) { shapeName = 'Curved Tube / Bend'; shapeColor = 'var(--s-purple)'; }
+    else if (isRect && outerH > t * 2.2) {
+      shapeName = hasClose ? 'Tapered Flat-Bottom Bag' : (hasCup ? 'Flared Flat-Bottom Tote' : 'Flat-Bottom Boxy Tote');
+      shapeColor = 'var(--s-purple)';
+    } else if (isClosedTop || (hasClose && lastCount <= Math.max(...rounds.map(r => r.count)) * 0.45)) {
+      shapeName = isOval ? '3D Oval Capsule' : '3D Sphere / Closed Form'; shapeColor = 'var(--s-blue)';
+    } else if (isOval && hasClose && outerH > t * 2.2) {
+      shapeName = 'Tapered Oval Bucket Bag'; shapeColor = 'var(--s-purple)';
+    } else if (hasClose && behaviors[Rcount - 1] !== 'close') {
+      shapeName = 'Vase / Shaped Vessel'; shapeColor = 'var(--s-purple)';
+    } else if (hasWall || outerH > t * 2.4) {
+      shapeName = (hasCup && !hasWall) ? (isOval ? 'Oval Cone / Cup' : 'Cone / Dish') : (isOval ? 'Oval Basket / Tray' : 'Bowl / Vessel');
+      shapeColor = hasCup && !hasWall ? 'var(--s-blue)' : 'var(--s-purple)';
+    }
+
+    return {
+      PCount, SCount, SUB, Rcount, SEG, uMax, isOval, isRect, hasSpine, baseS, isClosedTop, isCurved,
+      midPts, surfNorms, ringRoundF, ringRadius, ringSpine, pAx, pAy, pR, pZ, pRuf,
+      rounds, roundStats, crossProfile, behaviors,
+      bounds: { minX: minX - cx, maxX: maxX - cx, minY: minY - cy, maxY: maxY - cy, minZ: minZ - cz, maxZ: maxZ - cz },
+      outerW, outerD, outerH,
+      maxRadius: Math.max(outerW, outerD, outerH) * 0.5,
+      totalStitches, totalYarnM: (totalYarnMm * 1.1) / 1000,
+      maxRoundSts: Math.max(...rounds.map(r => r.count)),
+      shapeName, shapeColor
+    };
+  }
+
+  // =========================================================================
+  // 6. WEBGL 3D ENGINE — SCULPTED YARN GEOMETRY + PLUSH NORMAL-MAPPED SHADER
+  // =========================================================================
+  const glCanvas = document.getElementById('gl-canvas');
+  const ovCanvas = document.getElementById('overlay-canvas');
+  const ovCtx = ovCanvas.getContext('2d');
+  const gl = glCanvas.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true });
+
+  const TEX_W = 256, TEX_H = 64;
+  let glProg = null, gridProg = null;
+  let meshVbo = null, meshIbo = null, meshIdxCount = 0;
+  let gridVbo = null, gridVertCount = 0;
+  let stitchTex = null;
+  const U = {}, GU = {};
+
+  const VS_MESH = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aUV;
+    attribute float aLayer;
+    uniform mat4 uMVP;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    varying vec2 vUV;
+    varying float vLayer;
+    void main() {
+      vNorm = aNorm;
+      vWorldPos = aPos;
+      vUV = aUV;
+      vLayer = aLayer;
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `;
+
+  const FS_MESH = `
+    precision highp float;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    varying vec2 vUV;
+    varying float vLayer;
+    uniform sampler2D uStitchTex;
+    uniform vec3 uCamPos;
+    uniform float uShowStitches;
+    uniform float uHoverRound;
+
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      if (dot(N, V) < 0.0) N = -N;
+
+      float rIdx = floor(vUV.x);
+      float rFrac = fract(vUV.x);
+      vec4 tex = texture2D(uStitchTex, vec2(fract(vUV.y), (rIdx + 0.5) / 64.0));
+      vec3 baseCol = tex.rgb;
+      float nSts = max(3.0, floor(tex.a * 255.0 + 0.5));
+
+      if (vLayer > 2.5) {
+        float hatch = 0.92 + 0.08 * sin((vWorldPos.x + vWorldPos.z) * 1.6);
+        baseCol = vec3(0.92, 0.72, 0.42) * hatch;
+      } else if (vLayer > 1.5) {
+        float sRim = fract(vUV.y * nSts);
+        baseCol *= (0.90 + 0.10 * sin(sRim * 6.28318));
+      } else if (vLayer > 0.5) {
+        baseCol *= 0.86;
+      }
+
+      vec3 upRef = abs(N.z) < 0.95 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+      vec3 T = normalize(cross(upRef, N));
+      vec3 B = cross(N, T);
+
+      float ao = 1.0;
+      float plySheen = 0.0;
+      vec3 shadedN = N;
+
+      if (uShowStitches > 0.5 && vLayer < 1.5) {
+        float sCoord = vUV.y * nSts;
+        float sFrac = fract(sCoord);
+        float dx = sFrac - 0.5;
+        float side = sign(dx + 1e-4);
+        float legCenter = side * (0.14 + 0.14 * rFrac);
+        float legDist = abs(dx - legCenter) / 0.21;
+        float legProfile = sqrt(max(0.0, 1.0 - min(1.0, legDist * legDist)));
+
+        float barDist = abs(rFrac - 0.86) / 0.18;
+        float barProfile = sqrt(max(0.0, 1.0 - min(1.0, barDist * barDist))) * (0.78 + 0.22 * cos((sFrac - 0.5) * 6.28318));
+
+        float postMask = smoothstep(0.02, 0.18, rFrac) * smoothstep(0.96, 0.72, rFrac);
+        float h = max(legProfile * postMask, barProfile * 0.92);
+
+        float plyPhase = (dx * 3.8 * side + rFrac * 5.2) * 6.28318;
+        float ply = sin(plyPhase) * 0.045 * h;
+
+        float gU = -clamp((dx - legCenter) / 0.21, -1.0, 1.0) * postMask * 0.55;
+        float gV = -clamp((rFrac - 0.86) / 0.18, -1.0, 1.0) * step(0.65, rFrac) * 0.45
+                 + (0.5 - rFrac) * postMask * 0.22;
+        shadedN = normalize(N + T * (gU + cos(plyPhase) * 0.08) + B * (gV + sin(plyPhase) * 0.06));
+        ao = 0.74 + 0.28 * h + ply;
+        plySheen = h * 0.08;
+      }
+
+      vec3 L1 = normalize(vec3(0.55, -0.58, 0.78));
+      vec3 L2 = normalize(vec3(-0.65, 0.42, 0.38));
+      vec3 L3 = normalize(vec3(0.15, 0.55, -0.72));
+
+      float wrap1 = max(0.0, (dot(shadedN, L1) + 0.42) / 1.42);
+      float d2 = max(0.0, (dot(shadedN, L2) + 0.25) / 1.25);
+      float d3 = max(0.0, dot(shadedN, L3));
+      float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.4);
+
+      vec3 lightCol = vec3(0.28, 0.29, 0.30)
+        + vec3(0.72, 0.69, 0.63) * wrap1
+        + vec3(0.18, 0.21, 0.25) * d2
+        + vec3(0.14, 0.14, 0.13) * d3;
+
+      vec3 col = baseCol * ao * lightCol;
+      col += (baseCol * 0.7 + vec3(0.30, 0.28, 0.25)) * fresnel * 0.22;
+      col += baseCol * plySheen * wrap1;
+
+      if (abs(rIdx - uHoverRound) < 0.25 && vLayer < 2.5) {
+        col = mix(col, vec3(1.0, 0.86, 0.52), 0.36);
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  const VS_GRID = `
+    attribute vec3 aPos;
+    attribute float aAlpha;
+    uniform mat4 uMVP;
+    varying float vAlpha;
+    void main() { vAlpha = aAlpha; gl_Position = uMVP * vec4(aPos, 1.0); }
+  `;
+  const FS_GRID = `
+    precision mediump float;
+    uniform vec3 uGridCol;
+    varying float vAlpha;
+    void main() { gl_FragColor = vec4(uGridCol, vAlpha); }
+  `;
+
+  function compileProgram(vsSrc, fsSrc) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vsSrc], [gl.FRAGMENT_SHADER, fsSrc]]) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    return p;
+  }
+
+  function initWebGL() {
+    if (!gl) return;
+    glProg = compileProgram(VS_MESH, FS_MESH);
+    for (const k of ['aPos', 'aNorm', 'aUV', 'aLayer']) U[k] = gl.getAttribLocation(glProg, k);
+    for (const k of ['uMVP', 'uStitchTex', 'uCamPos', 'uShowStitches', 'uHoverRound']) U[k] = gl.getUniformLocation(glProg, k);
+
+    gridProg = compileProgram(VS_GRID, FS_GRID);
+    GU.aPos = gl.getAttribLocation(gridProg, 'aPos');
+    GU.aAlpha = gl.getAttribLocation(gridProg, 'aAlpha');
+    GU.uMVP = gl.getUniformLocation(gridProg, 'uMVP');
+    GU.uGridCol = gl.getUniformLocation(gridProg, 'uGridCol');
+
+    meshVbo = gl.createBuffer(); meshIbo = gl.createBuffer(); gridVbo = gl.createBuffer();
+    stitchTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, stitchTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function stitchColorRGB(roundIdx, op, model) {
+    const mode = state.colorMode;
+    const rnd = model.rounds[roundIdx];
+    if (mode === 'yarn') {
+      const base = hexToRgb((rnd && rnd.color) || state.yarnHex);
+      const band = roundIdx % 2 === 0 ? 1.0 : 0.95;
+      return [base[0] * band, base[1] * band, base[2] * band];
+    } else if (mode === 'stitch') {
+      if (roundIdx === 0) return [229, 169, 92];
+      if (op === 'inc' || op === 'inc3' || op === 'shell') return [93, 194, 143];
+      if (op === 'dec' || op === 'dec3') return [232, 114, 109];
+      if (op === 'bobble') return [198, 142, 232];
+      return [176, 184, 178];
+    } else if (mode === 'rounds') {
+      const frac = model.Rcount > 1 ? roundIdx / (model.Rcount - 1) : 0;
+      const r = 230 * (1 - frac) + 100 * frac, g = 165 * (1 - frac) + 185 * frac, b = 95 * (1 - frac) + 228 * frac;
+      const band = roundIdx % 2 === 0 ? 1.0 : 0.87;
+      return [r * band, g * band, b * band];
+    } else {
+      const beh = model.behaviors[roundIdx] || 'flat';
+      if (beh === 'ruffle') return [235, 168, 76];
+      if (beh === 'flat') return [93, 194, 143];
+      if (beh === 'cup') return [106, 169, 233];
+      if (beh === 'wall') return [175, 136, 224];
+      return [232, 114, 109];
+    }
+  }
+
+  function getContourUShift(model, r) {
+    if (!model.hasSpine) return 0;
+    const ax = model.pAx[r + 1], ay = model.pAy[r + 1], rc = model.pR[r + 1];
+    const P = Math.max(1e-4, 2 * ax + 2 * ay + 2 * Math.PI * rc);
+    // Shift stitch 0 to start of top straight edge (past right-half-side + top-right corner arc)
+    return (ay * 0.5 + 0.5 * Math.PI * rc) / P;
+  }
+
+  function updateStitchTexture(model) {
+    if (!gl || !model) return;
+    const data = new Uint8Array(TEX_W * TEX_H * 4);
+    for (let r = 0; r < Math.min(model.Rcount, TEX_H); r++) {
+      const rnd = model.rounds[r], N = rnd.count;
+      const uShift = getContourUShift(model, r);
+      for (let x = 0; x < TEX_W; x++) {
+        const u = (((x + 0.5) / TEX_W) - uShift + 1) % 1;
+        const j = Math.floor(u * N) % N;
+        const rgb = stitchColorRGB(r, rnd.stitches[j].op, model);
+        const off = (r * TEX_W + x) * 4;
+        data[off]     = Math.max(0, Math.min(255, rgb[0] | 0));
+        data[off + 1] = Math.max(0, Math.min(255, rgb[1] | 0));
+        data[off + 2] = Math.max(0, Math.min(255, rgb[2] | 0));
+        data[off + 3] = Math.min(255, N);
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, stitchTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TEX_W, TEX_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  }
+
+  function uploadMeshToGL(model) {
+    if (!gl || !model) return;
+    const { SCount, SUB, Rcount, SEG, uMax, midPts, surfNorms, ringRoundF, ringRadius, ringSpine } = model;
+    const halfT = state.thickness * 0.5;
+    const gIdx = (ri, s) => (ri * (SEG + 1) + s) * 3;
+    const sculpt = state.showStitches;
+
+    const verts = [], indices = [];
+    let vCount = 0;
+    const pushV = (px, py, pz, nx, ny, nz, uR, uT, layer) => { verts.push(px, py, pz, nx, ny, nz, uR, uT, layer); return vCount++; };
+    const pushQuad = (a, b, c, d) => { indices.push(a, b, c, a, c, d); };
+
+    const getShellPos = (ri, s, sign, uT) => {
+      const k = gIdx(ri, s);
+      const R = ringRadius[ri], S = ringSpine[ri];
+      let offset = halfT * sign;
+      let nx = surfNorms[k], ny = surfNorms[k + 1], nz = surfNorms[k + 2];
+
+      if (sign < 0 && R > 1e-4 && R < halfT * 1.15 && S < 1e-4) {
+        const radialScale = Math.max(0.08, (R - 0.15) / (halfT * 1.15));
+        if (Math.hypot(nx, ny) > 0.1) { nx *= radialScale; ny *= radialScale; }
+      }
+
+      if (sculpt && sign > 0 && ri > 0 && !(model.isClosedTop && ri === SCount - 1)) {
+        const rF = ringRoundF[ri];
+        const rIdx = Math.min(Rcount - 1, Math.floor(rF));
+        const rFrac = rF - Math.floor(rF);
+        const rnd = model.rounds[rIdx], N = rnd.count;
+
+        const roundPillow = Math.sin(rFrac * Math.PI);
+        const stWave = 0.5 + 0.5 * Math.cos(((uT * N) % 1 - 0.5) * Math.PI * 2);
+        offset += halfT * (0.14 * roundPillow * (0.55 + 0.45 * stWave) - 0.05 * (1 - roundPillow));
+
+        if ((rnd.blo || rnd.flo) && rFrac < 0.45) {
+          offset += halfT * 0.24 * Math.sin((rFrac / 0.45) * Math.PI);
+        }
+
+        const uAl = (uT - getContourUShift(model, rIdx) + 1) % 1;
+        const j = Math.floor(uAl * N) % N;
+        if (rnd.stitches[j] && rnd.stitches[j].op === 'bobble') {
+          const dome = Math.sin(((uAl * N) % 1) * Math.PI) * Math.sin(rFrac * Math.PI);
+          offset += halfT * 0.85 * dome;
+        }
+      }
+      return [midPts[k] + nx * offset, midPts[k + 1] + ny * offset, midPts[k + 2] + nz * offset];
+    };
+
+    for (const [sign, layer] of [[1, 0], [-1, 1]]) {
+      for (let i = 0; i < model.PCount - 1; i++) {
+        const roundIdx = Math.min(i, Rcount - 1);
+        for (let sb = 0; sb < SUB; sb++) {
+          const ri0 = i * SUB + sb, ri1 = ri0 + 1;
+          const uR0 = roundIdx + (sb / SUB) * 0.996 + 0.002;
+          const uR1 = roundIdx + ((sb + 1) / SUB) * 0.996 + 0.002;
+          const base = vCount;
+          for (let s = 0; s <= SEG; s++) {
+            const uT = (s / SEG) * uMax;
+            const k0 = gIdx(ri0, s), k1 = gIdx(ri1, s);
+            const p0 = getShellPos(ri0, s, sign, uT), p1 = getShellPos(ri1, s, sign, uT);
+            pushV(p0[0], p0[1], p0[2], surfNorms[k0] * sign, surfNorms[k0 + 1] * sign, surfNorms[k0 + 2] * sign, uR0, uT, layer);
+            pushV(p1[0], p1[1], p1[2], surfNorms[k1] * sign, surfNorms[k1 + 1] * sign, surfNorms[k1 + 2] * sign, uR1, uT, layer);
+          }
+          for (let s = 0; s < SEG; s++) {
+            const a = base + s * 2, b = a + 1, c = a + 3, d = a + 2;
+            if (sign > 0) pushQuad(a, d, c, b); else pushQuad(a, b, c, d);
+          }
+        }
+      }
+    }
+
+    // Rounded toroidal rim
+    if (!model.isClosedTop) {
+      const lastRi = SCount - 1, prevRi = Math.max(0, lastRi - 1), rLast = Rcount - 1, RIM_STEPS = 5;
+      const base = vCount;
+      for (let step = 0; step <= RIM_STEPS; step++) {
+        const ang = (step / RIM_STEPS) * Math.PI, cA = Math.cos(ang), sA = Math.sin(ang);
+        for (let s = 0; s <= SEG; s++) {
+          const uT = (s / SEG) * uMax, k0 = gIdx(prevRi, s), k1 = gIdx(lastRi, s);
+          let tx = midPts[k1] - midPts[k0], ty = midPts[k1 + 1] - midPts[k0 + 1], tz = midPts[k1 + 2] - midPts[k0 + 2];
+          const tl = Math.hypot(tx, ty, tz) || 1;
+          tx /= tl; ty /= tl; tz /= tl;
+          const rnX = surfNorms[k1] * cA + tx * sA, rnY = surfNorms[k1 + 1] * cA + ty * sA, rnZ = surfNorms[k1 + 2] * cA + tz * sA;
+          pushV(midPts[k1] + rnX * halfT, midPts[k1 + 1] + rnY * halfT, midPts[k1 + 2] + rnZ * halfT, rnX, rnY, rnZ, rLast + 0.5, uT, 2);
+        }
+      }
+      const cols = SEG + 1;
+      for (let step = 0; step < RIM_STEPS; step++) {
+        for (let s = 0; s < SEG; s++) {
+          const a = base + step * cols + s, b = a + cols, c = b + 1, d = a + 1;
+          pushQuad(a, d, c, b);
+        }
+      }
+    }
+
+    // Watertight cutaway cross-section walls
+    if (state.cutaway) {
+      for (const [sEdge, flip] of [[0, false], [SEG, true]]) {
+        const base = vCount, uT = (sEdge / SEG) * uMax;
+        for (let ri = 0; ri < SCount; ri++) {
+          const pOut = getShellPos(ri, sEdge, 1, uT), pIn = getShellPos(ri, sEdge, -1, uT);
+          const rIdx = Math.min(Rcount - 1, Math.floor(ringRoundF[ri]));
+          pushV(pOut[0], pOut[1], pOut[2], 0, -1, 0, rIdx + 0.5, 0, 3);
+          pushV(pIn[0],  pIn[1],  pIn[2],  0, -1, 0, rIdx + 0.5, 0, 3);
+        }
+        for (let ri = 0; ri < SCount - 1; ri++) {
+          const a = base + ri * 2, b = a + 1, c = a + 3, d = a + 2;
+          if (flip) pushQuad(a, d, c, b); else pushQuad(a, b, c, d);
+        }
+      }
+      if (model.hasSpine) {
+        const spineRings = model.isClosedTop ? [[0, true], [SCount - 1, false]] : [[0, true]];
+        for (const [riEdge, flip] of spineRings) {
+          const base = vCount;
+          for (let s = 0; s <= SEG; s++) {
+            const uT = (s / SEG) * uMax;
+            const pOut = getShellPos(riEdge, s, 1, uT), pIn = getShellPos(riEdge, s, -1, uT);
+            pushV(pOut[0], pOut[1], pOut[2], 0, -1, 0, 0.5, 0, 3);
+            pushV(pIn[0],  pIn[1],  pIn[2],  0, -1, 0, 0.5, 0, 3);
+          }
+          for (let s = 0; s < SEG; s++) {
+            const a = base + s * 2, b = a + 1, c = a + 3, d = a + 2;
+            if (flip) pushQuad(a, d, c, b); else pushQuad(a, b, c, d);
+          }
+        }
+      }
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIbo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+    meshIdxCount = indices.length;
+
+    const floorZ = model.bounds.minZ - halfT - 0.8;
+    const step = state.unit === 'in' ? 25.4 : 10;
+    const half = Math.ceil((model.maxRadius * 1.55) / step) * step;
+    const gVerts = [];
+    for (let g = -half; g <= half + 0.01; g += step) {
+      const major = Math.abs(Math.round(g / step)) % 5 === 0;
+      const al = major ? 0.14 : 0.06;
+      gVerts.push(g, -half, floorZ, al, g, half, floorZ, al);
+      gVerts.push(-half, g, floorZ, al, half, g, floorZ, al);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(gVerts), gl.STATIC_DRAW);
+    gridVertCount = gVerts.length / 4;
+
+    updateStitchTexture(model);
+  }
+
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1 / Math.tan(fovRad * 0.5), nf = 1 / (near - far);
+    return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+  }
+  function mat4LookAt(eye, target, up) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    const zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
+    let xx = up[1] * zz - up[2] * zy, xy = up[2] * zx - up[0] * zz, xz = up[0] * zy - up[1] * zx;
+    const xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1
+    ]);
+  }
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) for (let row = 0; row < 4; row++) {
+      out[col * 4 + row] = a[row] * b[col * 4] + a[4 + row] * b[col * 4 + 1] + a[8 + row] * b[col * 4 + 2] + a[12 + row] * b[col * 4 + 3];
+    }
+    return out;
+  }
+  function projectPoint(mvp, x, y, z, W, H) {
+    const cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
+    const cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+    const cw = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+    const invW = cw ? 1 / cw : 1;
+    return [(cx * invW * 0.5 + 0.5) * W, (0.5 - cy * invW * 0.5) * H];
+  }
+
+  function fmtLen(mm, showMmIfSmall = false) {
+    if (state.unit === 'in') {
+      const inches = mm / 25.4;
+      return `${inches.toFixed(inches < 1 ? 2 : 1)} in`;
+    }
+    if (showMmIfSmall && mm < 20) return `${mm.toFixed(1)} mm`;
+    return `${(mm / 10).toFixed(1)} cm`;
+  }
+
+  function drawBracket(ctx, x1, y1, x2, y2, label) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 22) return;
+    const isLight = state.theme === 'light';
+    const nx = (-dy / len) * 5, ny = (dx / len) * 5;
+    ctx.strokeStyle = isLight ? 'rgba(150, 92, 24, 0.85)' : 'rgba(229, 169, 92, 0.82)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.moveTo(x1 - nx, y1 - ny); ctx.lineTo(x1 + nx, y1 + ny);
+    ctx.moveTo(x2 - nx, y2 - ny); ctx.lineTo(x2 + nx, y2 + ny);
+    ctx.stroke();
+
+    const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
+    const tw = ctx.measureText(label).width + 10;
+    ctx.fillStyle = isLight ? 'rgba(255, 253, 248, 0.92)' : 'rgba(15, 18, 16, 0.86)';
+    ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 9, tw, 18, 5); ctx.fill();
+    ctx.fillStyle = isLight ? '#965c18' : '#f3cb85';
+    ctx.fillText(label, mx, my + 0.5);
+  }
+
+  function render3DWebGL(W, H, dpr, model) {
+    if (!gl) return;
+    glCanvas.style.display = 'block';
+    const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
+    if (glCanvas.width !== pw || glCanvas.height !== ph) { glCanvas.width = pw; glCanvas.height = ph; }
+    gl.viewport(0, 0, pw, ph);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const span = Math.max(45, model.maxRadius * 2.15);
+    const dist = (span * 1.95) / state.cam.zoom;
+    const yaw = state.cam.yaw, pitch = state.cam.pitch;
+    const eye = [dist * Math.cos(pitch) * Math.sin(yaw), -dist * Math.cos(pitch) * Math.cos(yaw), dist * Math.sin(pitch)];
+    const up = Math.abs(pitch) > 1.48 ? [-Math.sin(yaw) * Math.sign(pitch), Math.cos(yaw) * Math.sign(pitch), 0] : [0, 0, 1];
+    const proj = mat4Perspective(38 * Math.PI / 180, W / H, dist * 0.05, dist * 8);
+    const view = mat4LookAt(eye, [0, 0, 0], up);
+    const mvp = mat4Mul(proj, view);
+
+    if (U.aNorm >= 0) gl.disableVertexAttribArray(U.aNorm);
+    if (U.aUV >= 0) gl.disableVertexAttribArray(U.aUV);
+    if (U.aLayer >= 0) gl.disableVertexAttribArray(U.aLayer);
+
+    gl.useProgram(gridProg);
+    gl.uniformMatrix4fv(GU.uMVP, false, mvp);
+    const gc = state.theme === 'light' ? [0.15, 0.18, 0.16] : [0.93, 0.91, 0.87];
+    gl.uniform3fv(GU.uGridCol, gc);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gridVbo);
+    gl.enableVertexAttribArray(GU.aPos); gl.vertexAttribPointer(GU.aPos, 3, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(GU.aAlpha); gl.vertexAttribPointer(GU.aAlpha, 1, gl.FLOAT, false, 16, 12);
+    gl.drawArrays(gl.LINES, 0, gridVertCount);
+    gl.disableVertexAttribArray(GU.aPos); gl.disableVertexAttribArray(GU.aAlpha);
+
+    gl.useProgram(glProg);
+    gl.uniformMatrix4fv(U.uMVP, false, mvp);
+    gl.uniform3fv(U.uCamPos, eye);
+    gl.uniform1f(U.uShowStitches, state.showStitches ? 1.0 : 0.0);
+    gl.uniform1f(U.uHoverRound, state.hoverRound >= 0 ? state.hoverRound : -10.0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stitchTex);
+    gl.uniform1i(U.uStitchTex, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, meshVbo);
+    const stride = 9 * 4;
+    gl.enableVertexAttribArray(U.aPos); gl.vertexAttribPointer(U.aPos, 3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(U.aNorm); gl.vertexAttribPointer(U.aNorm, 3, gl.FLOAT, false, stride, 12);
+    gl.enableVertexAttribArray(U.aUV); gl.vertexAttribPointer(U.aUV, 2, gl.FLOAT, false, stride, 24);
+    gl.enableVertexAttribArray(U.aLayer); gl.vertexAttribPointer(U.aLayer, 1, gl.FLOAT, false, stride, 32);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIbo);
+    gl.drawElements(gl.TRIANGLES, meshIdxCount, gl.UNSIGNED_SHORT, 0);
+
+    const b = model.bounds, hT = state.thickness * 0.5, pad = Math.max(9, model.maxRadius * 0.17);
+    const floorZ = b.minZ - hT - 0.8;
+    ovCtx.save();
+    ovCtx.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ovCtx.textAlign = 'center'; ovCtx.textBaseline = 'middle';
+    const wA = projectPoint(mvp, b.minX - hT, b.minY - hT - pad, floorZ, W, H);
+    const wB = projectPoint(mvp, b.maxX + hT, b.minY - hT - pad, floorZ, W, H);
+    drawBracket(ovCtx, wA[0], wA[1], wB[0], wB[1], `W ${fmtLen(model.outerW)}`);
+    if (model.outerH > state.thickness * 1.45) {
+      const hA = projectPoint(mvp, b.maxX + hT + pad, 0, b.minZ - hT, W, H);
+      const hB = projectPoint(mvp, b.maxX + hT + pad, 0, b.maxZ + hT, W, H);
+      drawBracket(ovCtx, hA[0], hA[1], hB[0], hB[1], `H ${fmtLen(model.outerH)}`);
+    }
+    ovCtx.restore();
+  }
+
+  // =========================================================================
+  // 7. THEME-AWARE 2D CROSS-SECTION & CROCHET SYMBOL STITCH CHART
+  // =========================================================================
+  function renderCrossSection(W, H, model) {
+    glCanvas.style.display = 'none';
+    const ctx = ovCtx, isLight = state.theme === 'light';
+    const ink = isLight ? 'rgba(26,32,28,' : 'rgba(238,234,224,';
+    const pad = 56, drawW = W - pad * 2, drawH = H - pad * 2;
+    const scale = Math.min(drawW / (Math.max(25, model.outerW) * 1.28), drawH / (Math.max(22, model.outerH) * 1.38));
+    const cx = W * 0.5, cy = H * 0.52, b = model.bounds;
+    const midX = (b.minX + b.maxX) * 0.5, midZ = (b.minZ + b.maxZ) * 0.5;
+    const toScr = (x, z) => [cx + (x - midX) * scale, cy - (z - midZ) * scale];
+
+    const stepPx = (state.unit === 'in' ? 25.4 : 10) * scale;
+    ctx.save();
+    if (stepPx >= 9) {
+      ctx.strokeStyle = ink + '0.07)'; ctx.lineWidth = 1;
+      for (let x = cx % stepPx; x < W; x += stepPx) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = cy % stepPx; y < H; y += stepPx) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    }
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = ink + '0.18)';
+    ctx.beginPath(); ctx.moveTo(cx, 26); ctx.lineTo(cx, H - 30); ctx.stroke(); ctx.setLineDash([]);
+
+    if (!model.hasSpine && !model.isCurved) {
+      const refR = (model.outerW * 0.5) * scale;
+      if (model.isClosedTop && model.outerH > model.outerW * 0.45) {
+        ctx.strokeStyle = 'rgba(92, 157, 224, 0.45)'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(cx, cy, refR, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(92, 157, 224, 0.85)'; ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'left';
+        ctx.fillText('Ideal sphere ref', cx + refR * 0.72, cy - refR * 0.72);
+      } else if (!model.isClosedTop && model.outerH > model.outerW * 0.28 && model.outerH < model.outerW * 0.95) {
+        const [, botCenterY] = toScr(0, b.minZ - state.thickness * 0.5);
+        const arcCy = botCenterY - refR;
+        ctx.strokeStyle = 'rgba(92, 157, 224, 0.45)'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(cx, arcCy, refR, 0, Math.PI); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(92, 157, 224, 0.85)'; ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'left';
+        ctx.fillText('True hemisphere ref', cx + refR * 0.65, arcCy + refR * 0.85);
+      }
+    }
+
+    const leftPts = [], rightPts = [];
+    for (const p of model.crossProfile) {
+      rightPts.push({ x: p.rx, z: p.rz, round: p.round, count: p.count });
+      leftPts.push({ x: p.lx, z: p.lz, round: p.round, count: p.count });
+    }
+    const chain = [...leftPts.slice().reverse(), ...rightPts];
+    const thickPx = Math.max(3.5, state.thickness * scale);
+
+    if (model.outerH > state.thickness * 2.2) {
+      ctx.fillStyle = isLight ? 'rgba(180, 125, 50, 0.08)' : 'rgba(229, 169, 92, 0.06)';
+      ctx.beginPath();
+      chain.forEach((pt, idx) => { const [sx, sy] = toScr(pt.x, pt.z); if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+      if (model.isClosedTop) ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = state.yarnHex; ctx.lineWidth = thickPx;
+    ctx.beginPath();
+    chain.forEach((pt, idx) => { const [sx, sy] = toScr(pt.x, pt.z); if (idx === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy); });
+    ctx.stroke();
+
+    ctx.strokeStyle = isLight ? 'rgba(20, 24, 21, 0.35)' : 'rgba(15, 18, 16, 0.48)';
+    ctx.lineWidth = Math.max(1, thickPx * 0.14);
+    ctx.stroke();
+
+    let lastLabelY = -999;
+    for (const side of [rightPts, leftPts]) {
+      for (let i = 1; i <= model.Rcount; i++) {
+        const pt = side[i], [sx, sy] = toScr(pt.x, pt.z), isHl = state.hoverRound === pt.round;
+        const rCol = model.rounds[pt.round] && model.rounds[pt.round].color;
+        ctx.fillStyle = isHl ? '#e5a95c' : (rCol || (isLight ? '#fff' : '#101411'));
+        ctx.strokeStyle = isHl ? '#e5a95c' : (isLight ? '#222' : '#eeeae0');
+        ctx.lineWidth = isHl ? 2.2 : 1.3;
+        ctx.beginPath(); ctx.arc(sx, sy, isHl ? 5.2 : 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        if (side === rightPts && (isHl || Math.abs(sy - lastLabelY) >= 15 || i === model.Rcount)) {
+          ctx.fillStyle = isHl ? '#d99b44' : ink + '0.72)';
+          ctx.font = '10.5px ui-monospace, monospace'; ctx.textAlign = 'left';
+          ctx.fillText(`R${pt.round + 1} (${pt.count})`, sx + thickPx * 0.5 + 8, sy + 3.5);
+          lastLabelY = sy;
+        }
+      }
+    }
+
+    const [leftX] = toScr(b.minX - state.thickness * 0.5, 0), [rightX] = toScr(b.maxX + state.thickness * 0.5, 0);
+    const [, topY] = toScr(0, b.maxZ + state.thickness * 0.5), [, botY] = toScr(0, b.minZ - state.thickness * 0.5);
+    ctx.font = '600 11.5px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    drawBracket(ctx, leftX, Math.min(H - 36, botY + 24), rightX, Math.min(H - 36, botY + 24), `Outer Width ${fmtLen(model.outerW)}`);
+    drawBracket(ctx, Math.max(38, leftX - 30), topY, Math.max(38, leftX - 30), botY, `H ${fmtLen(model.outerH)}`);
+    ctx.fillStyle = isLight ? '#965c18' : 'rgba(229,169,92,0.88)';
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText(`Wall thickness: ${fmtLen(state.thickness, true)}  ·  Grid = ${state.unit === 'in' ? '1 in' : '1 cm'}`, cx, H - 14);
+    ctx.restore();
+  }
+
+  function renderStitchChart(W, H, model) {
+    glCanvas.style.display = 'none';
+    const ctx = ovCtx, isLight = state.theme === 'light';
+    const ink = isLight ? 'rgba(26,32,28,' : 'rgba(238,234,224,';
+    const cx = W * 0.5, cy = H * 0.50, Rcount = model.Rcount;
+    const spineUnits = model.hasSpine ? state.ovalStraight : 0;
+
+    const maxR = Rcount + 0.9;
+    const scale = Math.min((W * 0.42) / (maxR + spineUnits * 0.55), (H * 0.41) / maxR);
+    ctx.save();
+
+    if (model.hasSpine) {
+      const S = spineUnits * scale;
+      ctx.strokeStyle = 'rgba(217, 155, 68, 0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - S / 2, cy); ctx.lineTo(cx + S / 2, cy); ctx.stroke();
+      for (let k = 0; k <= spineUnits; k++) {
+        const x = cx - S / 2 + (k / spineUnits) * S;
+        ctx.fillStyle = isLight ? '#fff' : '#0f1210'; ctx.strokeStyle = '#d99b44'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(x, cy, Math.max(3, scale * 0.22), Math.max(2, scale * 0.13), 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = '#d99b44'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(5, scale * 0.34), 0, Math.PI * 2); ctx.stroke();
+    }
+
+    for (let r = 0; r < Rcount; r++) {
+      const isHl = state.hoverRound === r, rnd = model.rounds[r], N = rnd.count;
+      let ax = 0, ay = 0, rc = (r + 1) * scale;
+      if (model.isOval) { ax = spineUnits * scale; ay = 0; rc = (r + 1) * scale; }
+      else if (model.isRect) {
+        rc = Math.min(scale * 0.95, (r + 1) * scale * 0.65);
+        ax = (spineUnits + r * 1.1) * scale;
+        ay = Math.max(0, (r * 1.1 + 0.4) * scale);
+      }
+      const P = 2 * ax + 2 * ay + 2 * Math.PI * rc;
+
+      ctx.strokeStyle = isHl ? 'rgba(217, 155, 68, 0.8)' : ink + '0.14)';
+      ctx.lineWidth = isHl ? 2 : 1;
+      ctx.beginPath();
+      const STEPS = 72;
+      for (let k = 0; k <= STEPS; k++) {
+        const [px, py] = contourPoint(k / STEPS, ax, ay, rc);
+        if (k === 0) ctx.moveTo(cx + px, cy - py); else ctx.lineTo(cx + px, cy - py);
+      }
+      ctx.closePath(); ctx.stroke();
+
+      const uShift = model.hasSpine ? (ay * 0.5 + 0.5 * Math.PI * rc) / Math.max(1e-4, P) : 0;
+      const symSize = Math.max(2.5, Math.min(6.0, P / (N * 2.5)));
+
+      let stCursor = 0;
+      for (const op of rnd.ops) {
+        const uCenter = (((stCursor + op.cout * 0.5) / N) + uShift) % 1;
+        const [px, py] = contourPoint(uCenter, ax, ay, rc);
+        const sx = cx + px, sy = cy - py;
+        const ang = Math.atan2(-py, px);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang + Math.PI / 2);
+
+        if (r === 0) ctx.strokeStyle = '#d99b44';
+        else if (op.op === 'inc' || op.op === 'inc3' || op.op === 'shell') ctx.strokeStyle = '#4fb884';
+        else if (op.op === 'dec' || op.op === 'dec3') ctx.strokeStyle = '#df6b66';
+        else if (op.op === 'bobble') ctx.strokeStyle = '#a77be0';
+        else ctx.strokeStyle = isLight ? '#4a544e' : '#c8cec9';
+        if (isHl) ctx.strokeStyle = '#d99b44';
+
+        ctx.lineWidth = isHl ? 1.8 : 1.3;
+        ctx.beginPath();
+        const s = symSize;
+        if (op.op === 'bobble') ctx.arc(0, 0, s * 0.72, 0, Math.PI * 2);
+        else if (op.op === 'inc' || op.op === 'inc3' || op.op === 'shell') {
+          ctx.moveTo(-s * 0.8, -s * 0.7); ctx.lineTo(0, s * 0.8); ctx.lineTo(s * 0.8, -s * 0.7);
+          if (op.op !== 'inc') { ctx.moveTo(0, s * 0.8); ctx.lineTo(0, -s * 0.8); }
+        } else if (op.op === 'dec' || op.op === 'dec3') {
+          ctx.moveTo(-s * 0.8, s * 0.7); ctx.lineTo(0, -s * 0.8); ctx.lineTo(s * 0.8, s * 0.7);
+        } else if (op.st === 'dc' || op.st === 'hdc' || op.st === 'tr') {
+          ctx.moveTo(0, s * 0.8); ctx.lineTo(0, -s * 0.8);
+          ctx.moveTo(-s * 0.65, -s * 0.8); ctx.lineTo(s * 0.65, -s * 0.8);
+          if (op.st === 'dc' || op.st === 'tr') { ctx.moveTo(-s * 0.45, 0); ctx.lineTo(s * 0.45, -s * 0.25); }
+          if (op.st === 'tr') { ctx.moveTo(-s * 0.45, s * 0.35); ctx.lineTo(s * 0.45, s * 0.1); }
+        } else {
+          ctx.moveTo(-s * 0.6, -s * 0.6); ctx.lineTo(s * 0.6, s * 0.6);
+          ctx.moveTo(s * 0.6, -s * 0.6); ctx.lineTo(-s * 0.6, s * 0.6);
+        }
+        ctx.stroke(); ctx.restore();
+        stCursor += op.cout;
+      }
+
+      if (isHl || Rcount <= 14 || r % 2 === 0 || r === Rcount - 1) {
+        ctx.fillStyle = isHl ? '#d99b44' : ink + '0.6)';
+        ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText(`R${r + 1}`, cx, cy - (ay * 0.5 + rc) - 5);
+      }
+    }
+
+    ctx.fillStyle = ink + '0.68)';
+    ctx.font = '11px ui-monospace, monospace'; ctx.textAlign = 'center';
+    ctx.fillText('Crochet symbols · × = sc · T = hdc/dc · V = inc · W = inc3 · Λ = dec · ○ = bobble', cx, H - 14);
+    ctx.restore();
+  }
+
+  function render() {
+    const rect = ovCanvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(300, Math.floor(rect.width)), H = Math.max(240, Math.floor(rect.height));
+    const pw = Math.floor(W * dpr), ph = Math.floor(H * dpr);
+    if (ovCanvas.width !== pw || ovCanvas.height !== ph) { ovCanvas.width = pw; ovCanvas.height = ph; }
+    ovCtx.save(); ovCtx.scale(dpr, dpr); ovCtx.clearRect(0, 0, W, H);
+    if (state.model) {
+      if (state.view === '3d') render3DWebGL(W, H, dpr, state.model);
+      else if (state.view === 'section') renderCrossSection(W, H, state.model);
+      else renderStitchChart(W, H, state.model);
+    }
+    ovCtx.restore();
+  }
+
+  // =========================================================================
+  // 8. UI SYNC, PRESET BROWSER & RECOMPUTE PIPELINE
+  // =========================================================================
+  const el = (id) => document.getElementById(id);
+
+  function renderPresetCategory(cat) {
+    state.activeCat = cat;
+    document.querySelectorAll('#preset-cats .cat-btn').forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+    const grid = el('preset-grid');
+    grid.innerHTML = '';
+    for (const pr of PRESETS.filter(p => p.cat === cat)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset-btn' + (pr.id === state.activePreset ? ' active' : '');
+      btn.dataset.preset = pr.id;
+      btn.innerHTML = `<span class="p-name">${pr.label}</span><span class="p-meta">${pr.meta}</span>`;
+      btn.addEventListener('click', () => selectPreset(pr));
+      grid.appendChild(btn);
+    }
+  }
+
+  function selectPreset(pr) {
+    state.activePreset = pr.id;
+    state.patternText = pr.pattern;
+    state.foundation = pr.foundation;
+    state.ovalStraight = pr.straight;
+    state.stitchType = pr.stitch;
+    state.stitchH = state.stitchW * STITCH_INFO[pr.stitch].ratio;
+    state.stuffing = pr.stuffing;
+    if (pr.cam) { state.cam.yaw = pr.cam.yaw; state.cam.pitch = pr.cam.pitch; state.cam.zoom = 1.0; }
+    el('preset-why').innerHTML = pr.why;
+    el('preset-why').hidden = false;
+    syncPatternUI();
+    syncGaugeUI();
+    recompute();
+  }
+
+  function updateStatsAndTable() {
+    const m = state.model, p = state.parsed;
+    if (!m || !p) return;
+
+    el('summary-dot').style.background = m.shapeColor;
+    const fLabel = m.isRect ? `Rect ${state.ovalStraight}` : (m.isOval ? `Oval ch ${state.ovalStraight + 3}` : `MR ${m.rounds[0].count}`);
+    el('summary-text').textContent = `${m.shapeName} · ${fLabel} · ${m.Rcount} rnds`;
+
+    el('stat-size').textContent = `${fmtLen(m.outerW)} × ${fmtLen(m.outerD)} × ${fmtLen(m.outerH)}`;
+    const innerW = Math.max(0, m.outerW - state.thickness * 2);
+    el('stat-inner').textContent = m.outerH > state.thickness * 1.8
+      ? `Inner cavity ≈ ${fmtLen(innerW)} wide`
+      : `Flat span ≈ ${fmtLen(m.outerW)}`;
+
+    el('stat-thick').textContent = fmtLen(state.thickness, true);
+    el('stat-gauge-sub').textContent = state.unit === 'in'
+      ? `${(101.6 / state.stitchW).toFixed(1)} sts × ${(101.6 / state.stitchH).toFixed(1)} rows / 4"`
+      : `${(100 / state.stitchW).toFixed(1)} sts × ${(100 / state.stitchH).toFixed(1)} rows / 10cm`;
+
+    el('stat-counts').textContent = `${m.totalStitches.toLocaleString()} sts · ${m.Rcount} rnds`;
+    el('stat-max-circ').textContent = `Max rnd: ${m.maxRoundSts} sts (${fmtLen(m.maxRoundSts * state.stitchW)} circ.)`;
+
+    const yds = m.totalYarnM * 1.0936;
+    el('stat-yarn').textContent = state.unit === 'in' ? `~${yds.toFixed(1)} yd` : `~${m.totalYarnM.toFixed(1)} m`;
+    const flatRate = (2 * Math.PI * state.stitchH) / state.stitchW;
+    el('stat-flat-rate').textContent = m.isRect ? 'Rect base = +8 sts/rnd' : `Flat ${state.stitchType.toUpperCase()} = ${flatRate.toFixed(1)} sts/rnd`;
+
+    el('gauge-math-note').innerHTML =
+      `<strong>${STITCH_INFO[state.stitchType].name}</strong> ratio <code>h/w = ${(state.stitchH / state.stitchW).toFixed(2)}</code> → ` +
+      `a flat circle needs <strong>${flatRate.toFixed(1)} sts/round</strong> (<code>2π·h/w</code>); a 4-corner flat rectangle bag base adds <strong>+8 sts/round</strong>.`;
+
+    const warnEl = el('pattern-warnings');
+    if (p.warnings.length) { warnEl.hidden = false; warnEl.innerHTML = p.warnings.map(w => `• ${w}`).join('<br>'); }
+    else warnEl.hidden = true;
+
+    const pillMap = {
+      flat: ['Flat', 'pill-flat'], cup: ['Cupping', 'pill-cup'],
+      wall: ['Vertical', 'pill-wall'], close: ['Tapering', 'pill-close'], ruffle: ['Ruffle', 'pill-ruffle'],
+    };
+    el('rounds-tbody').innerHTML = m.roundStats.map((rs, idx) => {
+      const [label, cls] = pillMap[rs.behavior] || ['Flat', 'pill-flat'];
+      const dStr = idx === 0 ? 'start' : (rs.delta > 0 ? `+${rs.delta}` : `${rs.delta}`);
+      const cDot = rs.color ? `<span class="dot" style="background:${rs.color};margin-right:4px;vertical-align:middle"></span>` : '';
+      const bloTag = rs.blo ? ' <span style="color:var(--s-accent);font-size:0.62rem">BLO</span>' : '';
+      return `<tr data-rnd="${idx}">
+        <td>${cDot}<strong>R${rs.round}</strong>${bloTag}${rs.mismatch ? ' ⚠' : ''}</td>
+        <td>${rs.count}</td>
+        <td style="color:${rs.delta > 0 ? 'var(--s-green)' : rs.delta < 0 ? 'var(--s-red)' : 'var(--s-muted)'}">${dStr}</td>
+        <td>${fmtLen(rs.spanMm)}</td>
+        <td><span class="pill ${cls}">${label}</span></td>
+      </tr>`;
+    }).join('');
+  }
+
+  function syncPatternUI() {
+    el('pattern-input').value = state.patternText;
+    el('foundation-type').value = state.foundation;
+    const showSpine = state.foundation === 'oval' || state.foundation === 'rect';
+    el('oval-chain-field').style.display = showSpine ? 'flex' : 'none';
+    el('oval-straight').value = state.ovalStraight;
+    el('oval-ch-label').textContent = state.foundation === 'rect' ? `rect ${state.ovalStraight}` : `ch ${state.ovalStraight + 3}`;
+    document.querySelectorAll('#preset-grid .preset-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.preset === state.activePreset);
+    });
+  }
+
+  function syncGaugeUI() {
+    el('stitch-type').value = state.stitchType;
+    el('yarn-weight').value = state.yarnWeight;
+    el('sl-sw').value = state.stitchW.toFixed(1);
+    el('sl-sh').value = state.stitchH.toFixed(1);
+    el('sl-th').value = state.thickness.toFixed(1);
+    el('sl-stuff').value = state.stuffing;
+    el('chk-close-top').checked = state.closeTop;
+    el('val-sw').textContent = state.unit === 'in' ? `${(state.stitchW / 25.4).toFixed(2)} in` : `${state.stitchW.toFixed(1)} mm`;
+    el('val-sh').textContent = state.unit === 'in' ? `${(state.stitchH / 25.4).toFixed(2)} in` : `${state.stitchH.toFixed(1)} mm`;
+    el('val-th').textContent = state.unit === 'in' ? `${(state.thickness / 25.4).toFixed(2)} in` : `${state.thickness.toFixed(1)} mm`;
+    el('val-stuff').textContent = `${state.stuffing}%`;
+  }
+
+  function recompute() {
+    state.parsed = parsePattern(state.patternText, state.stitchType, state.foundation, state.ovalStraight);
+    if (state.parsed.foundChainInText) {
+      state.foundation = state.parsed.foundation;
+      state.ovalStraight = state.parsed.ovalStraight;
+      syncPatternUI();
+    }
+    state.model = solveCrochetModel(state.parsed);
+    uploadMeshToGL(state.model);
+    updateStatsAndTable();
+    render();
+  }
+
+  function showToast(msg) {
+    const t = el('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(showToast._tid);
+    showToast._tid = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  function encodeShareHash() {
+    const payload = {
+      p: state.patternText, f: state.foundation, os: state.ovalStraight,
+      st: state.stitchType, yw: state.yarnWeight, tm: state.term,
+      sw: +state.stitchW.toFixed(2), sh: +state.stitchH.toFixed(2),
+      th: +state.thickness.toFixed(2), sf: state.stuffing,
+    };
+    return '#p=' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  }
+
+  function loadFromHash() {
+    if (!location.hash.startsWith('#p=')) return false;
+    try {
+      const d = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
+      if (typeof d.p === 'string') state.patternText = d.p;
+      if (['mr', 'oval', 'rect'].includes(d.f)) state.foundation = d.f;
+      if (typeof d.os === 'number') state.ovalStraight = d.os;
+      if (STITCH_INFO[d.st]) state.stitchType = d.st;
+      if (YARN_WEIGHTS[d.yw]) state.yarnWeight = d.yw;
+      if (d.tm === 'us' || d.tm === 'uk') state.term = d.tm;
+      if (typeof d.sw === 'number') state.stitchW = d.sw;
+      if (typeof d.sh === 'number') state.stitchH = d.sh;
+      if (typeof d.th === 'number') state.thickness = d.th;
+      if (typeof d.sf === 'number') state.stuffing = d.sf;
+      state.activePreset = '';
+      el('preset-why').hidden = true;
+      return true;
+    } catch { return false; }
+  }
+
+  // =========================================================================
+  // 9. EVENT WIRING
+  // =========================================================================
+  document.querySelectorAll('#preset-cats .cat-btn').forEach(btn => {
+    btn.addEventListener('click', () => renderPresetCategory(btn.dataset.cat));
+  });
+
+  el('btn-term-toggle').addEventListener('click', () => {
+    state.term = state.term === 'us' ? 'uk' : 'us';
+    el('btn-term-toggle').textContent = state.term === 'uk' ? 'UK Terms' : 'US Terms';
+    showToast(state.term === 'uk' ? 'UK terms active (dc = US sc)' : 'US terms active');
+    recompute();
+  });
+
+  el('btn-unit-toggle').addEventListener('click', () => {
+    state.unit = state.unit === 'cm' ? 'in' : 'cm';
+    el('btn-unit-toggle').textContent = state.unit === 'in' ? 'inches' : 'cm / mm';
+    syncGaugeUI();
+    uploadMeshToGL(state.model);
+    updateStatsAndTable();
+    render();
+  });
+
+  el('btn-theme-toggle').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = state.theme;
+    el('btn-theme-toggle').textContent = state.theme === 'light' ? 'Light' : 'Dark';
+    render();
+  });
+
+  document.querySelectorAll('.panel-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeTab = btn.dataset.tab;
+      document.querySelectorAll('.panel-tab').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + state.activeTab));
+      if (state.activeTab === 'builder') generateBuilderPattern();
+    });
+  });
+
+  document.querySelectorAll('[data-bmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.builderMode = btn.dataset.bmode;
+      document.querySelectorAll('[data-bmode]').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.b-group').forEach(g => { g.style.display = g.id === 'b-' + state.builderMode ? 'flex' : 'none'; });
+      generateBuilderPattern();
+    });
+  });
+
+  ['bc-ring', 'bc-inc', 'bc-rnds', 'bc-sync', 'bc-stagger',
+   'bs-method', 'bs-max', 'bs-ring', 'bs-even', 'bs-stagger',
+   'bo-style', 'bo-straight', 'bo-ends', 'bo-grow', 'bo-walls', 'bo-taper',
+   'bv-style', 'bv-ring', 'bv-base', 'bv-rim', 'bv-walls', 'bv-taper', 'bv-stagger'].forEach(id => {
+    el(id).addEventListener('input', generateBuilderPattern);
+    el(id).addEventListener('change', generateBuilderPattern);
+  });
+
+  el('bo-style').addEventListener('change', () => {
+    const s = el('bo-style').value;
+    if (s === 'rect-taper') { el('bo-walls').value = '10'; el('bo-taper').value = '-2'; }
+    else if (s === 'rect-box') { el('bo-walls').value = '8'; el('bo-taper').value = '0'; }
+    else if (s === 'rect-flare') { el('bo-walls').value = '10'; el('bo-taper').value = '2'; }
+    else if (s === 'basket') { el('bo-walls').value = '8'; el('bo-taper').value = '-2'; }
+    else if (s === 'capsule') { el('bo-walls').value = '5'; el('bo-taper').value = '0'; }
+    else { el('bo-walls').value = '0'; el('bo-taper').value = '0'; }
+    generateBuilderPattern();
+  });
+
+  el('bv-style').addEventListener('change', () => {
+    const s = el('bv-style').value;
+    if (s === 'round') el('bv-walls').value = '0';
+    else if (s === 'deep-round') el('bv-walls').value = '3';
+    else if (el('bv-walls').value === '0') el('bv-walls').value = '5';
+    generateBuilderPattern();
+  });
+
+  el('btn-open-generated').addEventListener('click', () => {
+    document.querySelector('.panel-tab[data-tab="pattern"]').click();
+  });
+
+  let parseTimer = null;
+  el('pattern-input').addEventListener('input', () => {
+    state.patternText = el('pattern-input').value;
+    state.activePreset = '';
+    el('preset-why').hidden = true;
+    document.querySelectorAll('#preset-grid .preset-btn').forEach(c => c.classList.remove('active'));
+    clearTimeout(parseTimer);
+    parseTimer = setTimeout(recompute, 60);
+  });
+
+  el('foundation-type').addEventListener('change', () => {
+    state.foundation = el('foundation-type').value;
+    if ((state.foundation === 'oval' || state.foundation === 'rect') && state.ovalStraight < 1) state.ovalStraight = 8;
+    if (state.foundation === 'mr') {
+      state.patternText = state.patternText.replace(/^\s*(?:ch|chain|oval|spine|rect|rectangle|bag)\s*\d+\s*\n/i, '');
+    } else if (state.foundation === 'rect') {
+      if (/^\s*(?:ch|chain|oval|spine|rect|rectangle|bag)\s*\d+/i.test(state.patternText)) {
+        state.patternText = state.patternText.replace(/^\s*(?:ch|chain|oval|spine|rect|rectangle|bag)\s*\d+/i, `rect ${state.ovalStraight}`);
+      }
+    } else if (state.foundation === 'oval') {
+      if (/^\s*(?:ch|chain|oval|spine|rect|rectangle|bag)\s*\d+/i.test(state.patternText)) {
+        state.patternText = state.patternText.replace(/^\s*(?:ch|chain|oval|spine|rect|rectangle|bag)\s*\d+/i, `ch ${state.ovalStraight + 3}`);
+      }
+    }
+    syncPatternUI();
+    recompute();
+  });
+
+  el('oval-straight').addEventListener('input', () => {
+    const v = Math.max(1, Math.min(30, parseInt(el('oval-straight').value, 10) || 5));
+    state.ovalStraight = v;
+    el('oval-ch-label').textContent = state.foundation === 'rect' ? `rect ${v}` : `ch ${v + 3}`;
+    if (/^\s*(?:rect|rectangle|bag)\s*\d+/i.test(state.patternText)) {
+      state.patternText = state.patternText.replace(/^(\s*(?:rect|rectangle|bag)\s*)\d+/i, `$1${v}`);
+      el('pattern-input').value = state.patternText;
+    } else if (/^\s*(?:ch|chain)\s*\d+/i.test(state.patternText)) {
+      state.patternText = state.patternText.replace(/^(\s*(?:ch|chain)\s*)\d+/i, `$1${v + 3}`);
+      el('pattern-input').value = state.patternText;
+    }
+    recompute();
+  });
+
+  el('btn-help').addEventListener('click', () => {
+    el('syntax-help').hidden = !el('syntax-help').hidden;
+    el('btn-help').classList.toggle('active', !el('syntax-help').hidden);
+  });
+
+  el('btn-copy-pat').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(state.patternText); showToast('Pattern copied'); }
+    catch { showToast('Copy failed'); }
+  });
+
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.view = btn.dataset.view;
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b === btn));
+      el('cam-presets').style.display = state.view === '3d' ? 'flex' : 'none';
+      el('stage-hint').textContent = state.view === '3d'
+        ? 'Drag to orbit · Scroll to zoom · Hover a round to highlight'
+        : state.view === 'section'
+          ? 'Side cross-section showing wall thickness & sphere/hemisphere reference'
+          : 'Top-down crochet symbol chart · Hover a table row to highlight';
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-color]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.colorMode = btn.dataset.color;
+      document.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('active', b === btn));
+      updateStitchTexture(state.model);
+      render();
+    });
+  });
+
+  document.querySelectorAll('.swatch').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.yarnHex = btn.dataset.yarn;
+      state.colorMode = 'yarn';
+      document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('active', b.dataset.color === 'yarn'));
+      updateStitchTexture(state.model);
+      render();
+    });
+  });
+
+  el('btn-cutaway').addEventListener('click', () => {
+    state.cutaway = !state.cutaway;
+    el('btn-cutaway').classList.toggle('active', state.cutaway);
+    recompute();
+  });
+
+  el('btn-stitches').addEventListener('click', () => {
+    state.showStitches = !state.showStitches;
+    el('btn-stitches').classList.toggle('active', state.showStitches);
+    uploadMeshToGL(state.model);
+    render();
+  });
+
+  el('btn-spin').addEventListener('click', () => {
+    state.autoSpin = !state.autoSpin;
+    el('btn-spin').classList.toggle('active', state.autoSpin);
+  });
+
+  document.querySelectorAll('[data-cam]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const c = btn.dataset.cam;
+      if (c === 'iso') { state.cam.yaw = 0.55; state.cam.pitch = 0.44; }
+      else if (c === 'top') { state.cam.yaw = 0.0; state.cam.pitch = 1.54; }
+      else if (c === 'side') { state.cam.yaw = 0.0; state.cam.pitch = 0.03; }
+      else if (c === 'bottom') { state.cam.yaw = 0.0; state.cam.pitch = -1.54; }
+      state.cam.zoom = 1.0;
+      render();
+    });
+  });
+
+  el('stitch-type').addEventListener('change', () => {
+    state.stitchType = el('stitch-type').value;
+    state.stitchH = state.stitchW * STITCH_INFO[state.stitchType].ratio;
+    syncGaugeUI();
+    recompute();
+  });
+
+  el('yarn-weight').addEventListener('change', () => {
+    state.yarnWeight = el('yarn-weight').value;
+    const yw = YARN_WEIGHTS[state.yarnWeight];
+    state.stitchW = yw.w;
+    state.stitchH = yw.w * STITCH_INFO[state.stitchType].ratio;
+    state.thickness = yw.t;
+    syncGaugeUI();
+    recompute();
+  });
+
+  el('sl-sw').addEventListener('input', () => { state.stitchW = parseFloat(el('sl-sw').value); syncGaugeUI(); recompute(); });
+  el('sl-sh').addEventListener('input', () => { state.stitchH = parseFloat(el('sl-sh').value); syncGaugeUI(); recompute(); });
+  el('sl-th').addEventListener('input', () => { state.thickness = parseFloat(el('sl-th').value); syncGaugeUI(); recompute(); });
+  el('sl-stuff').addEventListener('input', () => { state.stuffing = parseInt(el('sl-stuff').value, 10); syncGaugeUI(); recompute(); });
+  el('chk-close-top').addEventListener('change', () => { state.closeTop = el('chk-close-top').checked; recompute(); });
+
+  el('rounds-tbody').addEventListener('pointerover', (e) => {
+    const tr = e.target.closest('tr[data-rnd]');
+    if (!tr) return;
+    const idx = parseInt(tr.dataset.rnd, 10);
+    if (state.hoverRound !== idx) { state.hoverRound = idx; render(); }
+  });
+  el('rounds-tbody').addEventListener('pointerleave', () => {
+    if (state.hoverRound !== -1) { state.hoverRound = -1; render(); }
+  });
+
+  el('btn-share').addEventListener('click', async () => {
+    const hash = encodeShareHash();
+    try { history.replaceState(null, '', hash); } catch {}
+    try { await navigator.clipboard.writeText(location.href); showToast('Shareable link copied'); }
+    catch { showToast('Updated URL hash'); }
+  });
+
+  el('btn-png').addEventListener('click', () => {
+    const out = document.createElement('canvas');
+    out.width = ovCanvas.width; out.height = ovCanvas.height;
+    const c = out.getContext('2d');
+    c.fillStyle = state.theme === 'light' ? '#f7f5f0' : '#121613';
+    c.fillRect(0, 0, out.width, out.height);
+    if (state.view === '3d') c.drawImage(glCanvas, 0, 0);
+    c.drawImage(ovCanvas, 0, 0);
+    const a = document.createElement('a');
+    a.download = `crochet-shape-${state.view}.png`;
+    a.href = out.toDataURL('image/png');
+    a.click();
+    showToast('PNG downloaded');
+  });
+
+  let dragging = false, lastX = 0, lastY = 0;
+  ovCanvas.addEventListener('pointerdown', (e) => {
+    if (state.view !== '3d') return;
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+    ovCanvas.setPointerCapture(e.pointerId);
+  });
+  ovCanvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    state.cam.yaw += dx * 0.008;
+    state.cam.pitch = Math.max(-1.55, Math.min(1.55, state.cam.pitch + dy * 0.008));
+    render();
+  });
+  const endDrag = () => { dragging = false; };
+  ovCanvas.addEventListener('pointerup', endDrag);
+  ovCanvas.addEventListener('pointercancel', endDrag);
+
+  ovCanvas.addEventListener('wheel', (e) => {
+    if (state.view !== '3d') return;
+    e.preventDefault();
+    state.cam.zoom = Math.max(0.45, Math.min(2.8, state.cam.zoom * (e.deltaY > 0 ? 0.92 : 1.09)));
+    render();
+  }, { passive: false });
+
+  function tick() {
+    if (state.autoSpin && state.view === '3d' && !dragging) {
+      state.cam.yaw += 0.008;
+      render();
+    }
+    requestAnimationFrame(tick);
+  }
+  window.addEventListener('resize', render);
+
+  // =========================================================================
+  // 10. BOOT
+  // =========================================================================
+  initWebGL();
+  renderPresetCategory('circles');
+  if (!loadFromHash()) el('preset-why').innerHTML = PRESETS[0].why;
+  el('btn-term-toggle').textContent = state.term === 'uk' ? 'UK Terms' : 'US Terms';
+  syncPatternUI();
+  syncGaugeUI();
+  recompute();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

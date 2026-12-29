@@ -1,6 +1,19 @@
 {
   "tools": [
     {
+      "slug": "crochet-shape",
+      "title": "Crochet Shape Visualizer",
+      "description": "Paste written crochet patterns or use circle, sphere, bowl, oval, and flat-bottom bag builders to render interactive 3D crochet geometry, cross-sections, and stitch charts. Models starting ring counts, stitch height, increases, BLO folds, and yarn gauge.",
+      "tags": [
+        "crochet",
+        "craft",
+        "math",
+        "3d"
+      ],
+      "added": "2026-12-28",
+      "url": "https://tools.mannino.dev/crochet-shape.html"
+    },
+    {
       "slug": "winter-grain",
       "title": "Winter Grain Generator",
       "description": "Grainy-gradient Christmas art in the browser. Pick a palette and composition, tweak warp, softness, grain and glow, set the text, and export up to 4K wallpapers and posters. Single-file WebGL + canvas.",
